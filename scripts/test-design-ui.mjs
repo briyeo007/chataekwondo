@@ -82,8 +82,8 @@ test('편집 화면: 사이드바에서 열기, 코드 입력란 없음', async 
   await page.goto(`${SITE}/admin/`);
   await page.locator('.sidebar a[data-nav="design"]').click();
   await page.waitForSelector('.ds-frame:not(.pending)');
-  assert.equal(await page.locator('.ds-panel textarea').count(), 0);
-  assert.equal(await page.locator('.ds-panel input:not([type=color])').count(), 0);
+  assert.equal(await page.locator('[data-theme-panel] textarea').count(), 0);
+  assert.equal(await page.locator('[data-theme-panel] input:not([type=color])').count(), 0);
   assert.match(await status(), /원래 디자인/);
   assert.equal(await page.locator('[data-publish]').isDisabled(), true);
 });
@@ -154,7 +154,7 @@ test('저장하지 않고 나가면 확인 창, 취소하면 남음', async () =
   await page.waitForSelector('.modal');
   await clickConfirm('취소');
   assert.ok(page.url().includes('v=design'));
-  assert.equal(await page.locator('.ds-panel').count(), 1);
+  assert.equal(await page.locator('[data-theme-panel]').count(), 1);
 });
 
 test('임시 저장: 새로고침해도 유지, 홈페이지는 그대로', async () => {
@@ -213,6 +213,224 @@ test('휴대폰으로 열어도 편집 화면이 가로로 넘치지 않음', as
   await page.locator('[data-device="mobile"]').click();
   assert.equal(await previewFrame().evaluate(() => window.innerWidth), 390);
   await page.setViewportSize({ width: 1440, height: 900 });
+});
+
+/* ── 메인 페이지 섹션 ─────────────────────────────────────── */
+const openSections = async () => { await openDesign(); await page.locator('[data-tab="sections"]').click(); await page.waitForSelector('.sec-row'); };
+const rowIds = () => page.locator('.sec-row').evaluateAll(rows => rows.map(r => r.dataset.id));
+const settle = async () => {
+  await page.waitForTimeout(450);
+  await page.waitForFunction(() => !document.querySelector('.ds-frame.pending') && document.querySelectorAll('.ds-frame').length === 1 && !document.querySelector('[data-preview-state]').textContent, null, { timeout: 15000 });
+};
+/** 미리보기 안의 섹션 표시 순서 */
+const previewOrder = () => previewFrame().evaluate(() => {
+  const find = { join: '[data-cms="index.join.title"]', cta: '[data-cms="index.cta.title"]', program1: '[data-cms="index.program1.title"]', program2: '[data-cms="index.program2.title"]' };
+  return Object.fromEntries(Object.entries(find).map(([k, s]) => [k, Math.round(document.querySelector(s).getBoundingClientRect().top + scrollY)]));
+});
+async function dragRow(fromIndex, toIndex) {
+  const handles = page.locator('.sec-row [data-handle]');
+  const from = await handles.nth(fromIndex).boundingBox();
+  const to = await page.locator('.sec-row').nth(toIndex).boundingBox();
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 10, (from.y + to.y + to.height) / 2, { steps: 4 });
+  await page.mouse.move(from.x + 10, to.y + to.height - 2, { steps: 4 });
+  await page.mouse.up();
+}
+const publish = async () => {
+  await page.locator('[data-publish]').click();
+  await clickConfirm('게시하기');
+  await page.waitForFunction(() => /홈페이지에 게시됨/.test(document.querySelector('[data-status]').textContent));
+};
+
+test('섹션: 드래그로 순서 변경 → 미리보기 반영, 게시 전 홈페이지 유지', async () => {
+  await openSections();
+  const before = await rowIds();
+  assert.deepEqual(before, ['hero', 'join', 'features', 'stats', 'cta', 'news', 'program1', 'program2', 'program3', 'map']);
+  await dragRow(1, 4);
+  const after = await rowIds();
+  assert.equal(after.indexOf('join'), 4, after.join());
+  await settle();
+  const o = await previewOrder();
+  assert.ok(o.cta < o.join, JSON.stringify(o));
+  const h = await home();
+  assert.ok(h.indexOf('index.join.title') < h.indexOf('index.cta.title'));
+});
+
+test('섹션: 위아래 버튼, 숨기기·다시 표시, 삭제·복구', async () => {
+  await page.locator('.sec-row[data-id="program2"] [data-up]').click();
+  let ids = await rowIds();
+  assert.ok(ids.indexOf('program2') < ids.indexOf('program1'));
+  await page.locator('.sec-row[data-id="program2"] [data-down]').click();
+
+  await page.locator('.sec-row[data-id="features"] [data-select]').click();
+  await page.locator('.sec-row[data-id="features"] [data-toggle]').click();
+  await settle();
+  assert.equal(await previewFrame().evaluate(() => getComputedStyle(document.querySelector('[data-cms="index.feature1.title"]').closest('section')).display), 'none');
+  assert.match(await page.locator('.sec-row[data-id="features"]').textContent(), /숨김/);
+  await page.locator('.sec-row[data-id="features"] [data-toggle]').click();
+  await settle();
+  assert.notEqual(await previewFrame().evaluate(() => getComputedStyle(document.querySelector('[data-cms="index.feature1.title"]').closest('section')).display), 'none');
+
+  await page.locator('.sec-row[data-id="news"] [data-select]').click();
+  await page.locator('.sec-row[data-id="news"] [data-delete]').click();
+  await clickConfirm('삭제');
+  assert.equal(await page.locator('.sec-row[data-id="news"]').count(), 0);
+  await page.waitForSelector('[data-restore="news"]');
+  await settle();
+  assert.equal(await previewFrame().evaluate(() => getComputedStyle(document.querySelector('[data-cms-list="index-news"]').closest('section')).display), 'none');
+  await page.locator('[data-restore="news"]').click();
+  ids = await rowIds();
+  assert.equal(ids.indexOf('news'), 5, ids.join());
+  assert.equal(await page.locator('[data-restore]').count(), 0);
+});
+
+test('섹션: 사진·글 위치와 크기·정렬 변경, 미리보기 반영', async () => {
+  await page.locator('.sec-row[data-id="program1"] [data-select]').click();
+  const row = page.locator('.sec-row[data-id="program1"]');
+  await row.locator('[data-option="imagePosition"] button[data-v="right"]').click();
+  await row.locator('[data-option="imageWidth"] button[data-v="30"]').click();
+  await row.locator('[data-option="textAlign"] button[data-v="center"]').click();
+  await row.locator('[data-option="textSize"] button[data-v="large"]').click();
+  await row.locator('[data-option="spacing"] button[data-v="wide"]').click();
+  await row.locator('[data-bg-mode] button[data-v="color"]').click();
+  await row.locator('[data-bg-color]').fill('#fff3e0');
+  await settle();
+  const m = await previewFrame().evaluate(() => {
+    const s = document.querySelector('[data-cha-section="program1"]');
+    const box = s.querySelector(':scope > div');
+    const img = box.querySelector('img');
+    const text = box.querySelector(':scope > div');
+    const r = e => e.getBoundingClientRect();
+    return { dir: getComputedStyle(box).flexDirection, imgRight: r(img).left > r(text).left, ratio: r(img).width / r(box).width, align: getComputedStyle(text).textAlign, h2: parseFloat(getComputedStyle(text.querySelector('h2')).fontSize), bg: getComputedStyle(s).backgroundColor, pad: getComputedStyle(s).paddingTop };
+  });
+  assert.equal(m.dir, 'row-reverse');
+  assert.ok(m.imgRight);
+  assert.ok(Math.abs(m.ratio - 0.3) < 0.02, String(m.ratio));
+  assert.equal(m.align, 'center');
+  assert.ok(m.h2 > 30, String(m.h2));
+  assert.equal(m.bg, 'rgb(255, 243, 224)');
+  assert.equal(m.pad, '94px');
+  // 모바일은 항상 세로 배치
+  await page.locator('[data-device="mobile"]').click();
+  await page.waitForTimeout(200);
+  const mobile = await previewFrame().evaluate(() => {
+    const box = document.querySelector('[data-cha-section="program1"] > div');
+    return { dir: getComputedStyle(box).flexDirection, over: document.documentElement.scrollWidth - innerWidth, imgW: Math.round(box.querySelector('img').getBoundingClientRect().width), boxW: Math.round(box.getBoundingClientRect().width) };
+  });
+  assert.equal(mobile.dir, 'column');
+  assert.ok(mobile.over <= 0);
+  assert.ok(Math.abs(mobile.imgW - mobile.boxW) <= 1);
+  await page.locator('[data-device="pc"]').click();
+});
+
+test('섹션 추가: 틀 선택, 글·사진·버튼 입력, 삭제 (코드 입력 없음)', async () => {
+  await page.locator('.sec-row[data-id="join"] [data-select]').click();
+  const count = (await rowIds()).length;
+  const joinAt = (await rowIds()).indexOf('join');
+  await page.locator('[data-add]').click();
+  await page.locator('[data-template="cta"]').click();
+  await page.waitForSelector('.sec-row.open [data-field="title"]');
+  const ids = await rowIds();
+  assert.equal(ids.length, count + 1);
+  assert.match(ids[joinAt + 1], /^a[0-9a-f]{8}$/);
+  const row = page.locator('.sec-row.open');
+  await row.locator('[data-field="title"]').fill('<b>겨울 특강 안내</b>');
+  await row.locator('[data-field="body"]').fill('12월 한정\n모집합니다');
+  await row.locator('[data-field="buttonLabel"]').fill('전화 상담');
+  await row.locator('[data-button-href]').selectOption('tel:01031809209');
+  assert.equal(await row.locator('input[type=url]').count(), 0);
+  await settle();
+  const info = await previewFrame().evaluate(id => {
+    const s = document.querySelector(`[data-cha-section="${id}"]`);
+    return { h2: s.querySelector('h2').textContent, inner: s.querySelector('h2').children.length, br: !!s.querySelector('p br'), href: s.querySelector('a').getAttribute('href'), label: s.querySelector('a').textContent };
+  }, ids[joinAt + 1]);
+  assert.deepEqual(info, { h2: '<b>겨울 특강 안내</b>', inner: 0, br: true, href: 'tel:01031809209', label: '전화 상담' });
+
+  await page.locator('[data-add]').click();
+  await page.locator('[data-template="imageText"]').click();
+  await page.waitForSelector('.sec-row.open [data-pick-image]');
+  await page.locator('.sec-row.open [data-delete]').click();
+  await clickConfirm('삭제');
+  assert.equal((await rowIds()).length, count + 1);
+});
+
+test('섹션: 사진 올려서 추가 섹션에 넣기', async () => {
+  await page.locator('[data-add]').click();
+  await page.locator('[data-template="imageText"]').click();
+  await page.waitForSelector('.sec-row.open [data-pick-image]');
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mP8z8BQz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC', 'base64');
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('.sec-row.open [data-pick-image]').click()]);
+  await chooser.setFiles({ name: 'photo.png', mimeType: 'image/png', buffer: png });
+  await page.waitForSelector('.sec-row.open .sec-photo img');
+  await settle();
+  const loaded = await previewFrame().evaluate(async () => {
+    const img = [...document.querySelectorAll('[data-cha-section] img')].find(i => i.src.includes('/cms-media/pages/'));
+    if (!img) return false;
+    img.loading = 'eager';
+    await img.decode();
+    return img.naturalWidth > 0;
+  });
+  assert.equal(loaded, true);
+});
+
+test('섹션 게시: 홈페이지 반영, 태블릿·모바일 가로 넘침 없음, 새로고침 후 유지', async () => {
+  await publish();
+  const h = await home();
+  assert.match(h, /&lt;b&gt;겨울 특강 안내&lt;\/b&gt;/);
+  assert.ok(h.indexOf('index.cta.title') < h.indexOf('index.join.title'));
+  const check = await browser.newContext();
+  for (const [width, height] of [[1280, 900], [820, 1100], [390, 844], [320, 640]]) {
+    const p = await check.newPage();
+    await p.setViewportSize({ width, height });
+    await p.route('**/*', r => (ALLOW.some(x => x.test(r.request().url())) ? r.continue() : r.abort()));
+    await p.goto(`${SITE}/`, { waitUntil: 'load' });
+    await p.waitForTimeout(300);
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}px 가로 넘침`);
+    await p.close();
+  }
+  await check.close();
+  const ids = await rowIds();
+  await openSections();
+  assert.deepEqual(await rowIds(), ids);
+  assert.equal(await page.locator('[data-publish]').isDisabled(), true);
+});
+
+test('섹션: 미리보기에서 섹션을 누르면 왼쪽 목록에서 선택', async () => {
+  await settle();
+  await previewFrame().evaluate(() => document.querySelector('.cha-stats').click());
+  await page.waitForSelector('.sec-row.open[data-id="stats"]');
+});
+
+test('섹션: 태블릿·모바일 폭 관리자 화면에서도 조작 가능', async () => {
+  for (const [width, height] of [[820, 1100], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await openSections();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${width}px 관리자 가로 넘침`);
+    const before = await rowIds();
+    await page.locator('.sec-row').nth(2).scrollIntoViewIfNeeded();
+    await dragRow(2, 3);
+    const after = await rowIds();
+    assert.equal(after[3], before[2], `${width}px 드래그`);
+    await page.locator('[data-cancel]').click();
+    await clickConfirm('되돌리기');
+    await page.waitForFunction(() => document.querySelector('[data-save]').disabled);
+    assert.deepEqual(await rowIds(), before);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+});
+
+test('섹션: 변경 취소·이전 디자인 불러오기 후 목록도 함께 복귀, 원래 디자인 복구', async () => {
+  await openSections();
+  await page.locator('[data-history]').click();
+  await page.waitForSelector('.ds-history');
+  await page.locator('[data-load="original"]').click();
+  await page.waitForFunction(() => /아직 게시 전/.test(document.querySelector('[data-status]').textContent));
+  assert.deepEqual(await rowIds(), ['hero', 'join', 'features', 'stats', 'cta', 'news', 'program1', 'program2', 'program3', 'map']);
+  await publish();
+  const h = await home();
+  assert.doesNotMatch(h, /겨울 특강/);
+  assert.doesNotMatch(h, /id="cms-design"/);
 });
 
 test('전 과정에서 스크립트 오류·보안정책 위반 없음', () => {

@@ -81,6 +81,25 @@ const bad = [
   ['메뉴 주소 추가 시도', D({ menu: { main: { items: { news: { href: 'https://evil.example' } } } } })],
   ['메뉴 항목 누락 순서', D({ menu: { main: { order: ['index'] } } })],
   ['다른 구성의 항목', D({ menu: { legacy: { items: { gallery: { hidden: true } } } } })],
+  ...[
+    ['추가 섹션 없는 틀', { id: 'a12345678', type: 'script' }],
+    ['추가 섹션 번호 형식', { id: 'x"><script>', type: 'text' }],
+    ['추가 섹션 틀에 없는 항목', { id: 'a12345678', type: 'text', image: '/images/a.jpg' }],
+    ['추가 섹션 html 항목', { id: 'a12345678', type: 'text', html: '<b>x</b>' }],
+    ['추가 섹션 style 항목', { id: 'a12345678', type: 'text', style: 'color:red' }],
+    ['추가 섹션 버튼 임의 주소', { id: 'a12345678', type: 'cta', buttonHref: 'javascript:alert(1)' }],
+    ['추가 섹션 버튼 외부 주소', { id: 'a12345678', type: 'cta', buttonHref: 'https://evil.example' }],
+    ['추가 섹션 사진 주소', { id: 'a12345678', type: 'imageText', image: 'javascript:alert(1)' }],
+    ['사진 모음 7장', { id: 'a12345678', type: 'gallery', photos: Array(7).fill('/images/a.jpg') }],
+    ['글자 수 초과', { id: 'a12345678', type: 'text', title: 'x'.repeat(101) }],
+    ['제어 문자', { id: 'a12345678', type: 'text', title: 'a\u0000b' }],
+  ].map(([n, a]) => [n, D({ sections: { index: { added: [a] } } })]),
+  ['추가 섹션 번호 중복', D({ sections: { index: { added: [{ id: 'a12345678', type: 'text' }, { id: 'a12345678', type: 'cta' }] } } })],
+  ['추가 섹션 11개', D({ sections: { index: { added: Array.from({ length: 11 }, (_, i) => ({ id: `a0000000${i.toString(16)}`, type: 'text' })) } } })],
+  ['순서에 추가 섹션 누락', D({ sections: { index: { added: [{ id: 'a12345678', type: 'text' }], order: INDEX_SECTIONS.map(s => s.id) } } })],
+  ['글자 크기 값', D({ sections: { index: { items: { join: { textSize: 'huge' } } } } })],
+  ['지도에 글자 크기', D({ sections: { index: { items: { map: { textSize: 'large' } } } } })],
+  ['삭제 값 형식', D({ sections: { index: { items: { join: { removed: 'yes' } } } } })],
 ];
 for (const [name, value] of bad) {
   test(`검증 거부: ${name}`, () => {
@@ -180,6 +199,57 @@ test('메인 섹션: 숨김은 HTML 을 지우지 않음 (지도 스크립트 �
   assert.match(body, /@media\(max-width:768px\)\{\[data-cha-section="program1"\]>div\{flex-direction:column!important\}/);
   assert.match(body, /\[data-cha-section="cta"\]\{padding-top:83px!important;padding-bottom:83px!important\}/);
   assert.match(body, /\[data-cha-section="join"\] div\[style\*="justify-content"\]\{justify-content:flex-start!important\}/);
+});
+
+const section = (html, id) => html.match(new RegExp(`<section data-cha-section="${id}"[\\s\\S]*?</section>`))?.[0];
+
+test('추가 섹션: 4가지 틀 생성, 입력한 글은 글자로만 표시 (XSS 방지)', async () => {
+  const evil = '<script>alert(1)</script><img src=x onerror=alert(2)>"\'';
+  const { body } = await renderWith(D({ sections: { index: { added: [
+    { id: 'a00000001', type: 'text', title: evil, body: `줄1\n${evil}` },
+    { id: 'a00000002', type: 'imageText', title: '사진 글', image: '/images/france-1.jpg', imageAlt: evil },
+    { id: 'a00000003', type: 'cta', title: '안내', body: '문구', buttonLabel: '<img src=x onerror=a()>', buttonHref: 'tel:01031809209' },
+    { id: 'a00000004', type: 'gallery', title: '모음', photos: ['/images/france-1.jpg', '/images/france-5.jpg'] },
+  ] } } }), 'page=index');
+  const added = ['a00000001', 'a00000002', 'a00000003', 'a00000004'].map(id => section(body, id));
+  assert.ok(added.every(Boolean));
+  const all = added.join('');
+  assert.doesNotMatch(all, /<script|<img src=x/);
+  assert.match(added[0], /줄1<br>&lt;script&gt;/);
+  assert.match(added[1], /alt="&lt;script&gt;alert\(1\)&lt;\/script&gt;&lt;img src=x onerror=alert\(2\)&gt;&quot;/);
+  assert.match(added[2], /<a href="tel:01031809209"/);
+  assert.equal((added[3].match(/<img /g) || []).length, 2);
+  // 기본 위치: 원래 섹션 다음, 지도 앞
+  assert.ok(body.indexOf('index.program3.title') < body.indexOf('a00000001'));
+  assert.ok(body.indexOf('a00000004') < body.indexOf('</main>'));
+  assert.ok(body.indexOf('</main>') < body.indexOf('<section class="cha-map-section"'));
+  assert.ok(parse(body));
+});
+
+test('추가 섹션: 순서·색상·배치·숨김 적용, 기존 섹션 사이에 배치', async () => {
+  const ids = INDEX_SECTIONS.map(s => s.id);
+  const order = [...ids.slice(0, 2), 'a00000002', ...ids.slice(2)];
+  const { body } = await renderWith(D({
+    theme: { colors: { accent: '#00aa11', dark: '#0b2545' } },
+    sections: { index: { order, added: [{ id: 'a00000002', type: 'imageText', title: '중간', image: '/images/a.jpg', imagePosition: 'top', imageWidth: '50', textAlign: 'center', textSize: 'large', background: { color: '#eeeeee' }, spacing: 'wide' }] } },
+  }), 'page=index');
+  const at = body.indexOf('<section data-cha-section="a00000002"');
+  assert.ok(body.indexOf('index.join.title') < at && at < body.indexOf('index.feature1.title'));
+  assert.match(section(body, 'a00000002'), /color:#0b2545/); // 전체 색상이 추가 섹션에도 적용
+  assert.match(body, /\[data-cha-section="a00000002"\]>div\{flex-direction:column!important\}/);
+  assert.match(body, /\[data-cha-section="a00000002"\]\{padding-top:94px!important/);
+  assert.match(body, /\[data-cha-section="a00000002"\] h2\{font-size:clamp\(24px,4vw,38px\)!important\}/);
+  const hidden = await renderWith(D({ sections: { index: { added: [{ id: 'a00000002', type: 'text', title: '숨김', hidden: true }] } } }), 'page=index');
+  assert.match(hidden.body, /\[data-cha-section="a00000002"\]\{display:none!important\}/);
+});
+
+test('섹션 삭제: 복구할 수 있게 화면에서만 제거, 빈 추가 내용은 저장 안 함', async () => {
+  const { body } = await renderWith(D({ sections: { index: { items: { news: { removed: true, hidden: true } } } } }), 'page=index');
+  assert.match(body, /\[data-cha-section="news"\]\{display:none!important\}/);
+  assert.match(body, /data-cms-list="index-news"/);
+  assert.deepEqual(validateDesign(D({ sections: { index: { added: [{ id: 'a12345678', type: 'text', title: '', body: '' }], order: [...INDEX_SECTIONS.map(s => s.id).slice(0, 9), 'a12345678', 'map'] } } })).sections.index, { added: [{ id: 'a12345678', type: 'text' }] });
+  const media = 'https://abc.supabase.co/storage/v1/object/public/cms-media/pages/x.jpg';
+  assert.deepEqual(mediaUrlsOf(validateDesign(D({ sections: { index: { added: [{ id: 'a12345678', type: 'gallery', photos: [media, '/images/a.jpg'] }, { id: 'a12345679', type: 'imageText', image: media }] } } }))), [media]);
 });
 
 test('메인 전용 섹션 설정은 다른 페이지에 영향 없음', async () => {

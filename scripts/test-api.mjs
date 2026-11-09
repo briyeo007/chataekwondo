@@ -550,6 +550,66 @@ test('원본 디자인으로 되돌리기: 게시하면 첫 화면이 원래 색
   assert.match(html, /--accent|#fcaf3b/);
 });
 
+test('추가 섹션 백업·복구: 게시 → 백업 → 삭제 → cms:restore 로 글·사진 복구, 사진 파일 보존', async () => {
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), randomBytes(500)]);
+  const up = await admin('POST', 'upload?folder=pages', jpeg, { raw: true, headers: { 'Content-Type': 'image/jpeg' } });
+  assert.equal(up.status, 200);
+  const g = await admin('POST', 'gallery', { rows: [{ pane: 'daily', src: up.data.url, storage_path: up.data.path, caption: '섹션 사진', title: '섹션 사진', sort: -3 }] });
+  const order = ['hero', 'a0000000a', 'join', 'features', 'stats', 'cta', 'news', 'program1', 'program2', 'program3', 'a0000000b', 'map'];
+  const design = { schema: 1, sections: { index: { order, added: [
+    { id: 'a0000000a', type: 'imageText', title: '복구 시험 섹션', body: '본문', image: up.data.url, imagePosition: 'right' },
+    { id: 'a0000000b', type: 'gallery', title: '사진 모음', photos: [up.data.url] },
+  ], items: { news: { removed: true }, program1: { imageWidth: '40', textSize: 'large' } } } } };
+  let rev = await draftRev();
+  const saved = await admin('POST', 'design-draft', { data: design, rev });
+  assert.equal(saved.status, 200, JSON.stringify(saved.data));
+  rev = saved.data.rev;
+  assert.equal((await admin('POST', 'design-publish', { rev })).status, 200);
+  const live = (await page('/')).html;
+  assert.match(live, /복구 시험 섹션/);
+  assert.ok(live.indexOf('data-cha-section="a0000000a"') < live.indexOf('index.join.title'));
+
+  // 갤러리에서 같은 사진을 지워도 디자인이 쓰는 파일은 남아야 함
+  assert.equal((await admin('DELETE', `gallery?id=${g.data[0].id}`)).status, 200);
+  assert.equal((await fetch(new URL(up.data.url, SITE))).status, 200);
+
+  assert.equal(runSync().status, 0);
+  assert.equal(JSON.parse(readFileSync(join(CONTENT, 'design.json'), 'utf8')).data.sections.index.added.length, 2);
+
+  const dir = join(WORK, 'section-backup');
+  const script = name => join(ROOT, 'scripts', name);
+  assert.equal(spawnSync(process.execPath, [script('cms-backup.mjs'), '--env', ENV_FILE, '--out', dir, '--no-files'], { encoding: 'utf8' }).status, 0);
+
+  rev = await draftRev();
+  rev = (await admin('POST', 'design-draft', { data: { schema: 1 }, rev })).data.rev;
+  await admin('POST', 'design-publish', { rev });
+  assert.doesNotMatch((await page('/')).html, /복구 시험 섹션/);
+
+  const apply = spawnSync(process.execPath, [script('cms-restore.mjs'), dir, '--env', ENV_FILE, '--apply', '--yes'], { encoding: 'utf8' });
+  assert.equal(apply.status, 0, apply.stdout + apply.stderr);
+  const back = (await page('/')).html;
+  assert.match(back, /복구 시험 섹션/);
+  assert.match(back, /\[data-cha-section="news"\]\{display:none!important\}/);
+  assert.ok(back.indexOf('data-cha-section="a0000000a"') < back.indexOf('index.join.title'));
+  assert.deepEqual((await getDesign()).published.data.sections.index.order, order);
+
+  // 화면에서 쓰는 이전 디자인 복구 경로도 확인: 빈 디자인 게시 기록으로 되돌리면 섹션이 사라지고, 다시 되돌릴 수 있음
+  const st = await getDesign();
+  const withSections = st.published.id;
+  const empty = st.history.find(h => h.kind === 'publish' && h.id !== withSections);
+  const r1 = await admin('POST', 'design-restore', { id: empty.id, rev: await draftRev() });
+  assert.equal(r1.status, 200);
+  await admin('POST', 'design-publish', { rev: r1.data.rev });
+  assert.doesNotMatch((await page('/')).html, /복구 시험 섹션/);
+  const r2 = await admin('POST', 'design-restore', { id: withSections, rev: r1.data.rev });
+  assert.equal(r2.status, 200, JSON.stringify(r2.data));
+  await admin('POST', 'design-publish', { rev: r2.data.rev });
+  assert.match((await page('/')).html, /복구 시험 섹션/);
+  // 이후 시험을 위해 원본 디자인으로
+  const r3 = await admin('POST', 'design-restore', { id: 'original', rev: r2.data.rev });
+  await admin('POST', 'design-publish', { rev: r3.data.rev });
+});
+
 /* ── 미리보기 ─────────────────────────────────────────────── */
 async function preview(query) {
   const res = await fetch(`${SITE}/api/admin/preview?${query}`, { headers: cookie ? { Cookie: cookie } : {} });

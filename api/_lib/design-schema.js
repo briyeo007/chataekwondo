@@ -27,9 +27,34 @@ export const SPACING = ['original', 'compact', 'wide'];
 export const TEXT_ALIGN = ['left', 'center', 'right'];
 export const IMAGE_POSITION = ['left', 'right', 'top'];
 export const IMAGE_WIDTH = ['original', '30', '40', '50', '60'];
+export const TEXT_SIZE = ['original', 'small', 'large'];
 
-const CONTENT_CAPS = ['background', 'spacing', 'textAlign'];
-const PROGRAM_CAPS = ['background', 'spacing', 'textAlign', 'imagePosition', 'imageWidth'];
+const CONTENT_CAPS = ['background', 'spacing', 'textAlign', 'textSize'];
+const PROGRAM_CAPS = ['background', 'spacing', 'textAlign', 'textSize', 'imagePosition', 'imageWidth'];
+
+/** 새로 추가할 수 있는 섹션 틀. fields: 관장님이 입력하는 글·사진 항목 */
+export const SECTION_TEMPLATES = Object.freeze({
+  text: { label: '글', desc: '제목과 설명 글', caps: CONTENT_CAPS, fields: ['title', 'body'], padding: 72, align: 'center' },
+  imageText: { label: '사진 + 글', desc: '사진 한 장과 제목·설명', caps: PROGRAM_CAPS, fields: ['title', 'body', 'image', 'imageAlt'], padding: 72, align: 'left', image: 'left' },
+  cta: { label: '안내 + 버튼', desc: '눈에 띄는 안내 문구와 버튼', caps: CONTENT_CAPS, fields: ['title', 'body', 'buttonLabel', 'buttonHref'], padding: 64, align: 'center', lightText: true },
+  gallery: { label: '사진 모음', desc: '사진 최대 6장', caps: ['background', 'spacing'], fields: ['title', 'photos'], padding: 64 },
+});
+/** 추가 섹션의 버튼이 연결될 수 있는 곳 (직접 주소 입력 없음) */
+export const BUTTON_TARGETS = Object.freeze([
+  { href: 'register-adult.html', label: '성인반 가입 신청' },
+  { href: 'register-kids.html', label: '유소년반 가입 신청' },
+  { href: 'register.html', label: '가입 안내' },
+  { href: 'greeting.html', label: '관장님 인사말' },
+  { href: 'instructor.html', label: '지도자 소개' },
+  { href: 'gallery.html', label: '갤러리' },
+  { href: 'contact.html', label: '오시는 길' },
+  { href: 'news.html', label: '도장 소식' },
+  { href: 'tel:01031809209', label: '블루관 전화' },
+  { href: 'tel:01049529397', label: '레드관 전화' },
+]);
+const MAX_ADDED = 10;
+const MAX_PHOTOS = 6;
+const LIMITS = { title: 100, body: 2000, imageAlt: 200, buttonLabel: 30 };
 
 /** 메인 페이지 섹션 (원래 화면 순서). padding: 원본의 위아래 여백(px) */
 export const INDEX_SECTIONS = Object.freeze([
@@ -45,6 +70,7 @@ export const INDEX_SECTIONS = Object.freeze([
   { id: 'map', label: '오시는 길 지도', caps: ['background', 'spacing'], padding: 64 },
 ]);
 const SECTION_IDS = INDEX_SECTIONS.map(s => s.id);
+const ADDED_ID = /^a[0-9a-f]{8}$/;
 
 /** 메뉴는 현재 페이지마다 3가지 구성이 있으며, 통일하지 않고 구성별로 따로 관리한다. */
 const link = (key, label) => ({ key, label });
@@ -73,8 +99,10 @@ export const DESIGN_CATALOG = Object.freeze({
   colors: DEFAULT_COLORS,
   fonts: Object.fromEntries(Object.entries(FONTS).map(([id, f]) => [id, f.label])),
   buttonShapes: BUTTON_SHAPES, buttonSizes: BUTTON_SIZES, spacing: SPACING,
-  textAlign: TEXT_ALIGN, imagePosition: IMAGE_POSITION, imageWidth: IMAGE_WIDTH,
+  textAlign: TEXT_ALIGN, imagePosition: IMAGE_POSITION, imageWidth: IMAGE_WIDTH, textSize: TEXT_SIZE,
   sections: { index: INDEX_SECTIONS },
+  templates: SECTION_TEMPLATES, buttonTargets: BUTTON_TARGETS,
+  limits: { added: MAX_ADDED, photos: MAX_PHOTOS, ...LIMITS },
   menus: MENU_VARIANTS,
 });
 
@@ -155,14 +183,17 @@ function theme(raw) {
   return Object.keys(out).length ? out : null;
 }
 
-function sectionItem(raw, def, mediaUrls) {
-  const where = `섹션 ${def.label}`;
-  known(raw, ['hidden', ...def.caps], where);
-  const out = {};
-  if (raw.hidden !== undefined) {
-    if (typeof raw.hidden !== 'boolean') fail(`${where}: 숨김 값 오류`);
-    if (raw.hidden) out.hidden = true;
-  }
+/** 입력한 글: 화면에는 항상 글자로만 표시되며(이스케이프), 빈 값은 저장하지 않는다 */
+function plain(v, key, where) {
+  if (typeof v !== 'string') fail(`${where}: 형식 오류`);
+  const s = v.replace(/\r\n?/g, '\n');
+  if (s.length > LIMITS[key]) fail(`${where}: 글자 수가 너무 많습니다 (최대 ${LIMITS[key]}자)`);
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u0008\u000b-\u001f\u007f]/.test(s)) fail(`${where}: 사용할 수 없는 문자가 있습니다`);
+  return s;
+}
+
+function layoutOptions(raw, def, where, mediaUrls, out) {
   if (raw.background !== undefined) {
     known(raw.background, ['color', 'image'], `${where} 배경`);
     const hasColor = raw.background.color !== undefined;
@@ -175,16 +206,72 @@ function sectionItem(raw, def, mediaUrls) {
   if (raw.textAlign !== undefined && oneOf(raw.textAlign, TEXT_ALIGN, `${where} 글 정렬`) !== def.align) out.textAlign = raw.textAlign;
   if (raw.imagePosition !== undefined && oneOf(raw.imagePosition, IMAGE_POSITION, `${where} 사진 위치`) !== def.image) out.imagePosition = raw.imagePosition;
   if (raw.imageWidth !== undefined && oneOf(raw.imageWidth, IMAGE_WIDTH, `${where} 사진 너비`) !== 'original') out.imageWidth = raw.imageWidth;
+  if (raw.textSize !== undefined && oneOf(raw.textSize, TEXT_SIZE, `${where} 글자 크기`) !== 'original') out.textSize = raw.textSize;
+}
+
+function flag(raw, key, where, out, name) {
+  if (raw[key] === undefined) return;
+  if (typeof raw[key] !== 'boolean') fail(`${where}: ${name} 값 오류`);
+  if (raw[key]) out[key] = true;
+}
+
+function sectionItem(raw, def, mediaUrls) {
+  const where = `섹션 ${def.label}`;
+  known(raw, ['hidden', 'removed', ...def.caps], where);
+  const out = {};
+  flag(raw, 'hidden', where, out, '숨김');
+  flag(raw, 'removed', where, out, '삭제');
+  layoutOptions(raw, def, where, mediaUrls, out);
   return Object.keys(out).length ? out : null;
+}
+
+function addedSection(raw, mediaUrls) {
+  if (!isObj(raw)) fail('추가 섹션: 형식 오류');
+  if (typeof raw.id !== 'string' || !ADDED_ID.test(raw.id)) fail('추가 섹션: 번호 형식 오류');
+  if (typeof raw.type !== 'string' || !has(SECTION_TEMPLATES, raw.type)) fail('추가 섹션: 없는 틀입니다');
+  const def = SECTION_TEMPLATES[raw.type];
+  const where = `추가 섹션 ${def.label}`;
+  known(raw, ['id', 'type', 'hidden', ...def.caps, ...def.fields], where);
+  const out = { id: raw.id, type: raw.type };
+  flag(raw, 'hidden', where, out, '숨김');
+  for (const key of ['title', 'body', 'imageAlt', 'buttonLabel']) {
+    if (!def.fields.includes(key) || raw[key] === undefined) continue;
+    const s = plain(raw[key], key, where);
+    if (s) out[key] = s;
+  }
+  if (def.fields.includes('image') && raw.image !== undefined) out.image = imageUrl(raw.image, `${where} 사진`, mediaUrls);
+  if (def.fields.includes('buttonHref') && raw.buttonHref !== undefined) {
+    out.buttonHref = oneOf(raw.buttonHref, BUTTON_TARGETS.map(t => t.href), `${where} 버튼 연결`);
+  }
+  if (def.fields.includes('photos') && raw.photos !== undefined) {
+    if (!Array.isArray(raw.photos) || raw.photos.length > MAX_PHOTOS) fail(`${where}: 사진은 ${MAX_PHOTOS}장까지 넣을 수 있습니다`);
+    const photos = raw.photos.map(u => imageUrl(u, `${where} 사진`, mediaUrls));
+    if (photos.length) out.photos = photos;
+  }
+  layoutOptions(raw, def, where, mediaUrls, out);
+  return out;
+}
+
+/** 기본 순서: 원래 섹션 → 추가 섹션 → 지도 */
+export function defaultIndexOrder(added = []) {
+  return [...SECTION_IDS.filter(id => id !== 'map'), ...added.map(a => a.id), 'map'];
 }
 
 function sections(raw, mediaUrls) {
   known(raw, ['index'], '섹션');
   if (raw.index === undefined) return null;
-  known(raw.index, ['order', 'items'], '메인 페이지 섹션');
+  known(raw.index, ['order', 'items', 'added'], '메인 페이지 섹션');
   const out = {};
+  let added = [];
+  if (raw.index.added !== undefined) {
+    if (!Array.isArray(raw.index.added)) fail('추가 섹션: 형식 오류');
+    if (raw.index.added.length > MAX_ADDED) fail(`추가 섹션은 ${MAX_ADDED}개까지 만들 수 있습니다`);
+    added = raw.index.added.map(a => addedSection(a, mediaUrls));
+    if (new Set(added.map(a => a.id)).size !== added.length) fail('추가 섹션: 번호가 겹칩니다');
+    if (added.length) out.added = added;
+  }
   if (raw.index.order !== undefined) {
-    const order = permutation(raw.index.order, SECTION_IDS, '메인 페이지 섹션');
+    const order = permutation(raw.index.order, defaultIndexOrder(added), '메인 페이지 섹션');
     if (order) out.order = order;
   }
   if (raw.index.items !== undefined) {
@@ -264,6 +351,8 @@ export const designEquals = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /** 디자인이 사용하는 업로드 사진 주소 */
 export function mediaUrlsOf(design) {
-  const items = design?.sections?.index?.items || {};
-  return Object.values(items).map(i => i.background?.image).filter(u => u && !u.startsWith('/images/'));
+  const index = design?.sections?.index || {};
+  const urls = Object.values(index.items || {}).map(i => i.background?.image);
+  for (const a of index.added || []) urls.push(a.background?.image, a.image, ...(a.photos || []));
+  return [...new Set(urls.filter(u => u && !u.startsWith('/images/')))];
 }

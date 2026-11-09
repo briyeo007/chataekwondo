@@ -3,10 +3,11 @@
 // 생성되는 CSS 에는 검증을 통과한 값(목록의 글꼴·모양, #rrggbb, 안전한 문자만의 사진 주소)만 들어간다.
 import {
   parseDoc, walk, isEl, getAttr, hasClass, findFirst, innerRange, outerRange,
-  attrReplacement, applyReplacements, escapeHtml,
+  attrReplacement, applyReplacements, escapeHtml, escapeAttr, textToHtml,
 } from './html.js';
 import {
   validateDesign, isEmptyDesign, DEFAULT_COLORS, FONTS, INDEX_SECTIONS, MENU_VARIANTS,
+  SECTION_TEMPLATES, defaultIndexOrder,
 } from './design-schema.js';
 
 const SECTION_ATTR = 'data-cha-section';
@@ -60,21 +61,59 @@ function fillSlots(html, ranges, pieces) {
   return out;
 }
 
-function moveSections(html, order) {
+/* 추가 섹션: 정해진 틀에 관장님이 입력한 글(이스케이프)과 검증된 사진 주소만 넣는다. 기존 섹션과 같은 구조·문양을 쓴다. */
+const H2 = 'font-size:clamp(20px,3vw,28px);font-weight:800;overflow-wrap:anywhere;';
+function renderAdded(a) {
+  const open = (padding, background, extra = '') => `<section ${SECTION_ATTR}="${a.id}" style="padding:${padding}px 20px;background:${background};${extra}">`;
+  const title = (color, more = '') => (a.title ? `<h2 style="${H2}color:${color};margin-bottom:16px;${more}">${textToHtml(a.title)}</h2>` : '');
+  const body = (color, more = '') => (a.body ? `<p style="font-size:16px;color:${color};line-height:1.9;overflow-wrap:anywhere;${more}">${textToHtml(a.body)}</p>` : '');
+  switch (a.type) {
+    case 'imageText':
+      return `${open(72, '#fff')}
+  <div style="max-width:1100px;margin:0 auto;display:flex;align-items:center;gap:60px;flex-wrap:wrap;">
+    ${a.image ? `<img loading="lazy" src="${escapeAttr(a.image)}" alt="${escapeAttr(a.imageAlt || a.title || '')}" style="width:460px;max-width:100%;border-radius:16px;object-fit:cover;">` : ''}
+    <div style="flex:1;min-width:260px;">${title('#14171c')}${body('#555')}</div>
+  </div>
+</section>`;
+    case 'cta':
+      return `${open(64, '#14171c', 'text-align:center;')}
+  ${title('#fcaf3b')}
+  ${body('#ccc', 'max-width:560px;margin:0 auto 32px;')}
+  ${a.buttonLabel && a.buttonHref ? `<a href="${escapeAttr(a.buttonHref)}" style="display:inline-block;background:#fcaf3b;color:#14171c;padding:14px 36px;border-radius:30px;font-weight:800;font-size:15px;text-decoration:none;">${escapeHtml(a.buttonLabel)}</a>` : ''}
+</section>`;
+    case 'gallery':
+      return `${open(64, '#f8f8f8')}
+  <div style="max-width:1100px;margin:0 auto;">
+    ${title('#14171c', 'text-align:center;margin-bottom:32px;')}
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:16px;">
+      ${(a.photos || []).map(u => `<img loading="lazy" src="${escapeAttr(u)}" alt="${escapeAttr(a.title || '')}" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px;">`).join('\n      ')}
+    </div>
+  </div>
+</section>`;
+    default:
+      return `${open(72, '#fff', 'text-align:center;')}
+  <div style="max-width:800px;margin:0 auto;">${title('#14171c')}${body('#555')}</div>
+</section>`;
+  }
+}
+
+function moveSections(html, order, added) {
   const found = findSections(parseDoc(html));
   if (!found) return html;
-  const piece = id => { const r = outerRange(found[id]); return html.slice(r.start, r.end); };
+  const addedById = new Map(added.map(a => [a.id, a]));
+  const piece = id => {
+    if (addedById.has(id)) return renderAdded(addedById.get(id));
+    const r = outerRange(found[id]);
+    return html.slice(r.start, r.end);
+  };
   // 지도만 <main> 밖에 있어 폭이 다르다. 다른 섹션이 그 자리로 가면 혼자 넓어지므로,
   // 지도가 맨 끝이면 그대로 두고, 다른 위치로 옮기면 다른 섹션과 같은 <main> 안에 넣는다.
   const ranges = INDEX_SECTIONS.filter(s => s.id !== 'map').map(s => outerRange(found[s.id])).sort((a, b) => a.start - b.start);
   const reps = [];
-  let pieces;
-  if (order[order.length - 1] === 'map') pieces = order.slice(0, -1).map(piece);
-  else {
-    const all = order.map(piece);
-    pieces = [...all.slice(0, ranges.length - 1), `${all[ranges.length - 1]}\n\n${all[ranges.length]}`];
-    reps.push({ ...outerRange(found.map), text: '' });
-  }
+  const mapLast = order[order.length - 1] === 'map';
+  if (!mapLast) reps.push({ ...outerRange(found.map), text: '' });
+  const all = (mapLast ? order.slice(0, -1) : order).map(piece);
+  const pieces = [...all.slice(0, ranges.length - 1), all.slice(ranges.length - 1).join('\n\n')];
   reps.push({ start: ranges[0].start, end: ranges[ranges.length - 1].end, text: fillSlots(html, ranges, pieces) });
   return applyReplacements(html, reps);
 }
@@ -197,13 +236,25 @@ function themeCss(theme = {}) {
   return css;
 }
 
-function sectionCss(items = {}) {
+const TEXT_PRESET = {
+  small: { h2: 'clamp(18px,2.4vw,24px)', h3: '16px', p: '14px' },
+  large: { h2: 'clamp(24px,4vw,38px)', h3: '21px', p: '18px' },
+};
+
+function sectionCss(items = {}, added = []) {
   const css = [];
-  for (const def of INDEX_SECTIONS) {
-    const item = items[def.id];
+  const entries = [
+    ...INDEX_SECTIONS.map(def => [def, items[def.id]]),
+    ...added.map(a => [{ ...SECTION_TEMPLATES[a.type], id: a.id }, a]),
+  ];
+  for (const [def, item] of entries) {
     if (!item) continue;
     const sel = `[${SECTION_ATTR}="${def.id}"]`;
-    if (item.hidden) { css.push(`${sel}{display:none!important}`); continue; }
+    if (item.hidden || item.removed) { css.push(`${sel}{display:none!important}`); continue; }
+    if (item.textSize) {
+      const t = TEXT_PRESET[item.textSize];
+      css.push(`${sel} h2{font-size:${t.h2}!important}${sel} h3{font-size:${t.h3}!important}${sel} p{font-size:${t.p}!important}`);
+    }
     if (item.background?.color) css.push(`${sel}{background:${item.background.color}!important}`);
     if (item.background?.image) css.push(`${sel}{background:url("${item.background.image}") center/cover no-repeat!important}`);
     if (item.spacing) {
@@ -283,7 +334,8 @@ function paint(html, design, page) {
     if (found) for (const def of INDEX_SECTIONS) if (items[def.id]) reps.push(attrReplacement(html, found[def.id], SECTION_ATTR, def.id));
   }
 
-  const css = [...themeCss(theme), ...sectionCss(items || {})];
+  const added = page === 'index' ? design.sections?.index?.added : null;
+  const css = [...themeCss(theme), ...sectionCss(items || {}, added || [])];
   const tag = (fontLinks(theme.fonts) + (css.length ? `<style id="cms-design">${css.join('')}</style>` : ''));
   if (tag) {
     const pos = headEnd(html, doc);
@@ -314,11 +366,10 @@ export function applyDesign(html, page, raw) {
     const design = normalized(raw);
     if (!design || isEmptyDesign(design)) return html;
     let out = html;
-    const order = page === 'index' ? design.sections?.index?.order : null;
-    if (order) out = moveSections(out, order);
+    const index = page === 'index' ? design.sections?.index : null;
+    if (index?.order || index?.added) out = moveSections(out, index.order || defaultIndexOrder(index.added), index.added || []);
     if (design.menu) out = applyMenu(out, design.menu);
-    const items = page === 'index' ? design.sections?.index?.items : null;
-    return design.theme || items ? paint(out, design, page) : out;
+    return design.theme || index?.items || index?.added ? paint(out, design, page) : out;
   } catch (e) {
     console.error('[cms] 디자인 적용 실패, 원래 페이지 표시:', e);
     return html;

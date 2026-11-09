@@ -3,6 +3,7 @@
 import { db } from '../api.js';
 import { $, $$, esc, toast, busy, modal, confirmBox, fmtDateTime, friendlyError } from '../ui.js';
 import { go, setDirty } from '../app.js';
+import { createSectionsPanel } from './design-sections.js';
 
 const COLOR_FIELDS = [
   { key: 'accent', label: '포인트 색', desc: '강조 글자와 주요 버튼' },
@@ -89,7 +90,13 @@ export async function renderDesign(main) {
       </div>
     </div>
     <div class="ds-layout">
-      <form class="ds-panel" novalidate>
+      <div class="ds-side">
+      <div class="ds-tabs" role="tablist">
+        <button type="button" role="tab" class="on" aria-selected="true" data-tab="theme">전체 디자인</button>
+        <button type="button" role="tab" aria-selected="false" data-tab="sections">메인 페이지 섹션</button>
+      </div>
+      <div class="ds-panel" data-sections hidden></div>
+      <form class="ds-panel" data-theme-panel novalidate>
         <section class="ds-group">
           <h2>색상 조합</h2>
           <p class="hint">누르면 어울리는 색이 한 번에 적용됩니다.</p>
@@ -125,6 +132,7 @@ export async function renderDesign(main) {
           <div class="field"><span>구역 위아래 간격</span>${seg('spacing', SPACINGS, '구역 여백')}</div>
         </section>
       </form>
+      </div>
       <div class="ds-preview">
         <div class="ds-preview-bar">
           <div class="seg" role="radiogroup" aria-label="미리보기 화면 크기" data-devices>
@@ -140,7 +148,19 @@ export async function renderDesign(main) {
       </div>
     </div>`;
 
-  const form = $('.ds-panel', main);
+  const form = $('[data-theme-panel]', main);
+  const sectionsRoot = $('[data-sections]', main);
+  const sections = createSectionsPanel({
+    root: sectionsRoot,
+    catalog,
+    getData: () => data,
+    onChange: () => changed(),
+    onFocus: id => { pendingFocus = id; sendFocus(); },
+  });
+  let pendingFocus = null;
+  function sendFocus() {
+    if (pendingFocus && frame) frame.contentWindow.postMessage({ type: 'cms-preview-focus', id: pendingFocus }, '*');
+  }
   const stage = $('[data-stage]', main);
   const box = $('[data-device-box]', main);
   const previewState = $('[data-preview-state]', main);
@@ -217,6 +237,23 @@ export async function renderDesign(main) {
     schedulePreview();
   }
 
+  // 불러오기·취소처럼 데이터 전체가 바뀔 때 섹션 목록도 다시 그린다
+  function reloadAll() {
+    sections.render();
+    changed();
+  }
+
+  function openTab(name) {
+    for (const b of $$('[data-tab]', main)) {
+      const on = b.dataset.tab === name;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', on);
+    }
+    form.hidden = name !== 'theme';
+    sectionsRoot.hidden = name !== 'sections';
+    if (name === 'sections' && target !== 'page=index') showPage('page=index');
+  }
+
   /* ── 미리보기 ──────────────────────────────────────── */
   function layoutDevice() {
     const d = DEVICES[device];
@@ -258,6 +295,8 @@ export async function renderDesign(main) {
       frame = next;
       next.classList.remove('pending');
       next.contentWindow.postMessage({ type: 'cms-preview-scroll', y: scrollY }, '*');
+      sendFocus();
+      pendingFocus = null;
       previewState.textContent = '';
     });
     box.appendChild(next);
@@ -280,6 +319,10 @@ export async function renderDesign(main) {
     if (!main.isConnected) { window.removeEventListener('message', onMessage); observer.disconnect(); return; }
     if (!frame || e.source !== frame.contentWindow || !e.data) return;
     if (e.data.type === 'cms-preview-y' && typeof e.data.y === 'number') scrollY = e.data.y;
+    if (e.data.type === 'cms-preview-select' && typeof e.data.id === 'string' && target === 'page=index') {
+      openTab('sections');
+      sections.select(e.data.id);
+    }
     if (e.data.type === 'cms-preview-go' && typeof e.data.path === 'string') {
       const m = e.data.path.match(/^\/(?:([a-z0-9-]+)\.html)?$/);
       if (!m) return;
@@ -322,6 +365,7 @@ export async function renderDesign(main) {
       } else if (btn.matches('[data-cancel]')) {
         if (!(await confirmBox('변경 취소', '마지막으로 저장한 상태로 되돌릴까요?', '되돌리기', true))) return;
         data = JSON.parse(saved);
+        return reloadAll();
       } else if (btn.matches('[data-publish]')) {
         if (!(await confirmBox('홈페이지에 게시', '지금 디자인을 실제 홈페이지에 반영할까요?\n보통 1분 안에 방문자에게 표시됩니다.\n(문제가 있으면 [이전 디자인]에서 되돌릴 수 있습니다)', '게시하기'))) return;
         await busy(btn, async () => {
@@ -335,7 +379,7 @@ export async function renderDesign(main) {
         await openHistory();
         return;
       } else return;
-      changed();
+      reloadAll();
     } catch (err) {
       if (!(await handleConflict(err))) toast(friendlyError(err), 'error', 7000);
     }
@@ -371,7 +415,7 @@ export async function renderDesign(main) {
     history = (await db.getDesign()).history;
     toast('이전 디자인을 불러왔습니다. 확인 후 [홈페이지에 게시]를 눌러 주세요.', 'info', 5000);
     scrollY = 0;
-    changed();
+    reloadAll();
   }
 
   /* ── 입력 연결 ─────────────────────────────────────── */
@@ -399,6 +443,10 @@ export async function renderDesign(main) {
     }
     return undefined;
   });
+  $('.ds-tabs', main).addEventListener('click', e => {
+    const b = e.target.closest('[data-tab]');
+    if (b) openTab(b.dataset.tab);
+  });
   $('[data-devices]', main).addEventListener('click', e => {
     const b = e.target.closest('[data-device]');
     if (!b) return;
@@ -408,6 +456,7 @@ export async function renderDesign(main) {
   });
   $('[data-page]', main).addEventListener('change', e => showPage(e.target.value));
 
+  sections.render();
   paintControls();
   paintStatus();
   layoutDevice();
