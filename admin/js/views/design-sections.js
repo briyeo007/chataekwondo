@@ -8,7 +8,7 @@ const OPTION_LABELS = {
   textAlign: { left: '왼쪽', center: '가운데', right: '오른쪽' },
   textSize: { original: '원래대로', small: '작게', large: '크게' },
   imagePosition: { left: '왼쪽', right: '오른쪽', top: '위' },
-  imageWidth: { original: '원래대로', 30: '작게', 40: '보통', 50: '크게', 60: '아주 크게' },
+  imageWidth: { original: '원래대로', 30: '작게', 40: '보통', 50: '크게', 60: '최대' },
 };
 const OPTION_TITLES = { spacing: '위아래 여백', textAlign: '글 정렬', textSize: '글자 크기', imagePosition: '사진 위치', imageWidth: '사진 크기' };
 const OPTION_DEFAULT = { spacing: 'original', textSize: 'original', imageWidth: 'original' };
@@ -95,7 +95,7 @@ export function createSectionsPanel({ root, catalog, getData, onChange, onFocus 
   const seg = (id, key, def) => {
     const cur = itemOf(id)[key] ?? optionDefault(def, key);
     return `<div class="field"><span>${OPTION_TITLES[key]}</span><div class="seg" role="radiogroup" aria-label="${OPTION_TITLES[key]}" data-option="${key}">
-      ${Object.entries(OPTION_LABELS[key]).map(([v, t]) => `<button type="button" role="radio" data-v="${v}" class="${v === cur ? 'on' : ''}" aria-checked="${v === cur}">${t}</button>`).join('')}
+      ${catalog[key].map(v => `<button type="button" role="radio" data-v="${v}" class="${v === cur ? 'on' : ''}" aria-checked="${v === cur}">${OPTION_LABELS[key][v]}</button>`).join('')}
     </div></div>`;
   };
 
