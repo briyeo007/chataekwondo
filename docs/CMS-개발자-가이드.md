@@ -149,6 +149,17 @@ npm run sync:uninstall         # 자동 실행 해제
 | 기존 글 디자인 변경 | `article-title`, `article-meta`, `article-hero`, `article-body`, `back-btn` 클래스 유지 |
 | 새 글 디자인 | `api/_lib/post-template.html` |
 
+### 디자인 편집기
+관장님이 `/admin` › 디자인 편집에서 고른 값은 `cms:doc`의 `design`에 저장되며, `api/_lib/design-render.js`가 페이지를 응답할 때 적용합니다. 값이 없으면(`{schema:1}`) 출력은 템플릿과 바이트 단위로 같습니다.
+
+| 대상 | 파일 | 주의 |
+|---|---|---|
+| 허용 값·메뉴 3구성·섹션 목록 | `api/_lib/design-schema.js` | HTML·CSS·주소 입력 항목을 추가하지 말 것 |
+| 메인 섹션 위치 찾기 | `design-render.js`의 `findSections`, `admin/js/preview-frame.js` | 메인 페이지 섹션 구조를 바꾸면 둘 다 확인 |
+| 메뉴 구성 판별 | `design-schema.js`의 `MENU_VARIANTS` | 페이지의 메뉴 항목을 바꾸면 구성이 판별되지 않아 메뉴 설정이 적용되지 않음. 함께 수정 |
+
+임시 저장은 `cms:design:draft`, 게시 이력은 `doc.design_history`(최대 30개)에 있고, `content/design.json`은 서버에서 PC로만 내려오는 사본입니다. 배포·되돌리기·비밀키 교체는 `docs/배포-계획.md`를 참고하세요.
+
 ### 관장님이 수정할 수 있는 영역 추가
 ```html
 <p data-cms="facility.intro" data-cms-label="시설 소개 문구">현재 문구</p>
