@@ -254,7 +254,6 @@
         marginwidth="0"
         title="차 태권도 성인반 가입 신청서"
         id="gform-adult"
-        onload="resizeGform(this)"
       >로딩 중…</iframe>
     </div>
   </div><!-- /panel-adult -->
@@ -495,13 +494,6 @@
     document.getElementById('panel-' + id).classList.add('active');
     btn.classList.add('active');
     window.scrollTo({ top: document.querySelector('.tab-bar-wrap').offsetTop - 10, behavior: 'smooth' });
-  }
-
-  function resizeGform(iframe) {
-    try {
-      var h = iframe.contentWindow.document.body.scrollHeight;
-      if (h > 400) iframe.style.height = (h + 40) + 'px';
-    } catch(e) {}
   }
 </script>
 <script src="footer.js"></script>
