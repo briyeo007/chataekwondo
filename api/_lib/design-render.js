@@ -151,8 +151,29 @@ function arrange(entries, order, render) {
   return (order || entries.map(e => e.key)).map(k => render(byKey.get(k)));
 }
 
+/**
+ * 바뀐 메뉴가 화면에서 깨지지 않게 하는 보완 CSS. 이름·순서를 바꾸지 않은 페이지에는 넣지 않는다.
+ * 페이지의 햄버거 메뉴 기준 폭(820px)보다 넓을 때가 가로 메뉴이다.
+ */
+function menuCss(cfg, nav) {
+  const items = cfg.items || {};
+  const shown = (cfg.order || nav.top.map(t => t.key)).filter(k => !items[k]?.hidden);
+  const groupAt = shown.indexOf('about');
+  const wide = [];
+  const css = [];
+  if (Object.values(items).some(i => i.label)) {
+    css.push('.cha-nav-links a,.cha-nav-dropdown span{overflow-wrap:anywhere}');
+    wide.push('.cha-nav{height:auto!important;min-height:72px}.cha-logo{flex:none}.cha-nav-links{flex-wrap:wrap;justify-content:flex-end;row-gap:8px;padding:8px 0}.cha-dropdown{max-width:280px}');
+  }
+  // 오른쪽 절반으로 옮긴 묶음의 펼침 목록이 화면 밖으로 나가지 않게 오른쪽에 맞춘다
+  if (groupAt >= shown.length / 2) wide.push('.cha-dropdown{left:auto!important;right:0!important}');
+  if (wide.length) css.push(`@media(min-width:821px){${wide.join('')}}`);
+  return css.join('');
+}
+
 function applyMenu(html, menu) {
-  const nav = readNav(parseDoc(html));
+  const doc = parseDoc(html);
+  const nav = readNav(doc);
   if (!nav) return html;
   const name = variantOf(nav);
   const cfg = name && menu[name];
@@ -187,7 +208,11 @@ function applyMenu(html, menu) {
 
   const ranges = nav.top.map(t => outerRange(t.el));
   const pieces = arrange(nav.top, cfg.order, e => (e.children ? renderGroup(e) : renderLink(e)));
-  return applyReplacements(html, [{ start: ranges[0].start, end: ranges[ranges.length - 1].end, text: fillSlots(html, ranges, pieces) }]);
+  const reps = [{ start: ranges[0].start, end: ranges[ranges.length - 1].end, text: fillSlots(html, ranges, pieces) }];
+  const css = menuCss(cfg, nav);
+  const pos = css ? headEnd(html, doc) : -1;
+  if (pos >= 0) reps.push({ start: pos, end: pos, text: `<style id="cms-design-menu">${css}</style>` });
+  return applyReplacements(html, reps);
 }
 
 /* ── 색상·여백: 페이지에 직접 적힌 값을 바꾼다 ─────────────────────────── */

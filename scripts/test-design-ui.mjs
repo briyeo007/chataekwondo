@@ -433,6 +433,174 @@ test('섹션: 변경 취소·이전 디자인 불러오기 후 목록도 함께 
   assert.doesNotMatch(h, /id="cms-design"/);
 });
 
+/* ── 메뉴 관리 ─────────────────────────────────────── */
+const openMenus = async () => { await openDesign(); await page.locator('[data-tab="menu"]').click(); await page.waitForSelector('.menu-row'); };
+const topIds = () => page.locator('[data-list="top"] > .menu-row').evaluateAll(rows => rows.map(r => r.dataset.id));
+const childIds = () => page.locator('[data-list="children"] > .menu-row').evaluateAll(rows => rows.map(r => r.dataset.id));
+const navLabels = () => [...document.querySelectorAll('#navLinks > a, #navLinks > .cha-nav-dropdown > span')].map(e => e.textContent.trim());
+const liveNav = html => html.match(/id="navLinks"[\s\S]*?<\/button>/)[0];
+async function dragMenu(selector, fromIndex, toIndex) {
+  const rows = page.locator(selector);
+  await rows.nth(fromIndex).locator('[data-handle]').first().scrollIntoViewIfNeeded();
+  const from = await rows.nth(fromIndex).locator('[data-handle]').first().boundingBox();
+  const to = await rows.nth(toIndex).boundingBox();
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 10, to.y + 20, { steps: 4 });
+  await page.mouse.move(from.x + 10, to.y + 42, { steps: 4 });
+  await page.mouse.up();
+}
+
+test('메뉴: 탭을 열면 3가지 구성이 그대로 표시되고 주소는 수정 불가', async () => {
+  await openMenus();
+  assert.equal(await page.locator('[data-variant]').count(), 3);
+  assert.deepEqual(await topIds(), ['index', 'about', 'gallery', 'contact', 'news', 'register-adult']);
+  assert.deepEqual(await childIds(), ['instructor', 'greeting', 'philosophy', 'facility']);
+  assert.equal(await page.locator('[data-menu] input:not([data-label])').count(), 0);
+  assert.equal(await page.locator('[data-menu] textarea').count(), 0);
+  assert.match(await page.locator('.menu-row[data-id="gallery"] .menu-link').first().textContent(), /gallery\.html/);
+  await page.locator('[data-variant="legacy"]').click();
+  await waitPreview(() => /directions\.html/.test(document.getElementById('navLinks').innerHTML));
+  assert.deepEqual(await topIds(), ['index', 'about', 'news', 'register-adult']);
+  await page.locator('[data-variant="register"]').click();
+  await waitPreview(() => /href="register\.html"/.test(document.getElementById('navLinks').innerHTML));
+  await page.locator('[data-variant="main"]').click();
+  await waitPreview(() => /href="register-adult\.html"/.test(document.getElementById('navLinks').innerHTML));
+});
+
+test('메뉴: 이름·표시·드래그·위아래 버튼 → 미리보기 반영, 게시 전 홈페이지 유지', async () => {
+  await page.locator('.menu-row[data-id="gallery"] [data-label]').first().fill('사진<첩>');
+  assert.equal(await page.locator('.menu-row[data-id="gallery"] [data-label]').first().inputValue(), '사진첩');
+  await page.locator('.menu-row[data-id="contact"] [data-toggle]').first().click();
+  await page.locator('.menu-row[data-id="news"] [data-up]').first().click();
+  await dragMenu('[data-list="top"] > .menu-row', 0, 1);
+  await dragMenu('[data-list="children"] > .menu-row', 0, 1);
+  assert.deepEqual(await topIds(), ['about', 'index', 'gallery', 'news', 'contact', 'register-adult']);
+  assert.deepEqual(await childIds(), ['greeting', 'instructor', 'philosophy', 'facility']);
+  await waitPreview(() => /사진첩/.test(document.getElementById('navLinks').textContent));
+  await settle();
+  const labels = await previewFrame().evaluate(navLabels);
+  assert.deepEqual(labels, ['도장 소개 ▾', 'HOME', '사진첩', '도장 소식', '가입 신청']);
+  const h = await home();
+  assert.doesNotMatch(liveNav(h), /사진첩/);
+  assert.match(liveNav(h), /contact\.html/);
+});
+
+test('메뉴: 마지막 항목은 숨길 수 없고, 비운 이름은 원래 이름으로 표시', async () => {
+  for (const k of ['greeting', 'instructor', 'philosophy']) await page.locator(`.menu-row[data-id="${k}"] [data-toggle]`).click();
+  assert.equal(await page.locator('.menu-row[data-id="facility"] [data-toggle]').getAttribute('aria-pressed'), 'true');
+  await page.locator('.menu-row[data-id="facility"] [data-toggle]').click();
+  await page.waitForSelector('.toast');
+  assert.equal(await page.locator('.menu-row[data-id="facility"] [data-toggle]').getAttribute('aria-pressed'), 'true');
+  for (const k of ['greeting', 'instructor', 'philosophy']) await page.locator(`.menu-row[data-id="${k}"] [data-toggle]`).click();
+  await page.locator('.menu-row[data-id="news"] [data-label]').first().fill('소식');
+  await page.locator('.menu-row[data-id="news"] [data-label]').first().fill('');
+  await settle();
+  assert.ok((await previewFrame().evaluate(navLabels)).includes('도장 소식'));
+});
+
+test('메뉴: 구성별로 따로 저장되고, 임시 저장·새로 열기 후 유지', async () => {
+  await page.locator('[data-variant="legacy"]').click();
+  await page.locator('.menu-row[data-id="news"] [data-label]').first().fill('옛 소식');
+  await page.locator('[data-save]').click();
+  await page.waitForFunction(() => /아직 게시 전/.test(document.querySelector('[data-status]').textContent));
+  await openMenus();
+  assert.deepEqual(await topIds(), ['about', 'index', 'gallery', 'news', 'contact', 'register-adult']);
+  assert.equal(await page.locator('.menu-row[data-id="gallery"] [data-label]').first().inputValue(), '사진첩');
+  await page.locator('[data-variant="register"]').click();
+  assert.deepEqual(await topIds(), ['index', 'about', 'gallery', 'contact', 'news', 'register']);
+  assert.equal(await page.locator('.menu-row[data-id="gallery"] [data-label]').first().inputValue(), '갤러리');
+  await page.locator('[data-variant="legacy"]').click();
+  assert.equal(await page.locator('.menu-row[data-id="news"] [data-label]').first().inputValue(), '옛 소식');
+});
+
+test('메뉴: 게시하면 구성별 페이지에 반영, 다른 구성·연결 주소는 유지', async () => {
+  await publish();
+  const main = liveNav(await home('/news.html'));
+  assert.match(main, /<a href="gallery\.html">사진첩<\/a>/);
+  assert.doesNotMatch(main, /contact\.html/);
+  assert.ok(main.indexOf('cha-nav-dropdown') < main.indexOf('href="index.html"'));
+  const reg = liveNav(await home('/gallery.html'));
+  assert.match(reg, /갤러리<\/a>/);
+  assert.match(reg, /href="contact\.html"/);
+  assert.ok(reg.indexOf('href="index.html"') < reg.indexOf('cha-nav-dropdown'));
+  const legacy = liveNav(await home('/post-kbs.html'));
+  assert.match(legacy, /<a href="news\.html"[^>]*>옛 소식<\/a>/);
+  assert.match(legacy, /href="directions\.html"/);
+});
+
+test('메뉴: PC·태블릿·모바일에서 표시, 펼침 메뉴와 숨긴 페이지 직접 접속 정상', async () => {
+  const check = await browser.newContext();
+  for (const [width, height] of [[1280, 900], [1024, 768], [821, 1100], [820, 1100], [390, 844], [320, 640]]) {
+    const p = await check.newPage();
+    await p.setViewportSize({ width, height });
+    await p.route('**/*', r => (ALLOW.some(x => x.test(r.request().url())) ? r.continue() : r.abort()));
+    await p.goto(`${SITE}/news.html`, { waitUntil: 'load' });
+    if (width <= 820) {
+      await p.locator('.cha-hamburger').click();
+      await p.locator('#navLinks .cha-nav-dropdown > span').click();
+    } else await p.locator('#navLinks .cha-nav-dropdown').hover();
+    await p.locator('.cha-dropdown a').first().waitFor({ state: 'visible' });
+    const r = await p.evaluate(() => ({
+      over: document.documentElement.scrollWidth - innerWidth,
+      out: [...document.querySelectorAll('#navLinks a, #navLinks span')].filter(e => { const b = e.getBoundingClientRect(); return b.width && (b.left < -1 || b.right > innerWidth + 1); }).length,
+    }));
+    assert.deepEqual(r, { over: 0, out: 0 }, `${width}px`);
+    await p.close();
+  }
+  await check.close();
+  assert.equal((await fetch(`${SITE}/contact.html`)).status, 200);
+});
+
+test('메뉴: 변경 취소, 이 구성만 원래대로, 이전 디자인 복구', async () => {
+  await openMenus();
+  await page.locator('.menu-row[data-id="news"] [data-label]').first().fill('임시');
+  await page.locator('[data-cancel]').click();
+  await clickConfirm('되돌리기');
+  await page.waitForFunction(() => document.querySelector('[data-save]').disabled);
+  assert.equal(await page.locator('.menu-row[data-id="news"] [data-label]').first().inputValue(), '도장 소식');
+  await page.locator('[data-reset-variant]').click();
+  await clickConfirm('되돌리기');
+  await page.waitForSelector('[data-reset-variant]:disabled');
+  assert.deepEqual(await topIds(), ['index', 'about', 'gallery', 'contact', 'news', 'register-adult']);
+  await page.locator('[data-variant="legacy"]').click();
+  assert.equal(await page.locator('.menu-row[data-id="news"] [data-label]').first().inputValue(), '옛 소식');
+  await publish();
+  assert.doesNotMatch(liveNav(await home('/news.html')), /사진첩/);
+  assert.match(liveNav(await home('/post-kbs.html')), /옛 소식/);
+  // 바로 전 게시본(사진첩 메뉴)으로 복구
+  await page.locator('[data-history]').click();
+  await page.waitForSelector('.ds-history');
+  await page.locator('[data-load]').nth(2).click();
+  await page.waitForFunction(() => /아직 게시 전/.test(document.querySelector('[data-status]').textContent));
+  await page.locator('[data-variant="main"]').click();
+  assert.equal(await page.locator('.menu-row[data-id="gallery"] [data-label]').first().inputValue(), '사진첩');
+  await publish();
+  assert.match(liveNav(await home('/news.html')), /사진첩/);
+  // 처음 상태로
+  await page.locator('[data-history]').click();
+  await page.waitForSelector('.ds-history');
+  await page.locator('[data-load="original"]').click();
+  await page.waitForFunction(() => /아직 게시 전/.test(document.querySelector('[data-status]').textContent));
+  await publish();
+  assert.doesNotMatch(await home('/news.html'), /cms-design-menu/);
+});
+
+test('메뉴: 태블릿·모바일 폭 관리자 화면에서도 조작 가능', async () => {
+  for (const [width, height] of [[820, 1100], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await openMenus();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${width}px 관리자 가로 넘침`);
+    await page.locator('[data-list="top"] > .menu-row').nth(2).scrollIntoViewIfNeeded();
+    await page.locator('.menu-row[data-id="gallery"] [data-down]').first().click();
+    assert.equal((await topIds())[3], 'gallery', `${width}px 아래로`);
+    await page.locator('[data-cancel]').click();
+    await clickConfirm('되돌리기');
+    await page.waitForFunction(() => document.querySelector('[data-save]').disabled);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+});
+
 test('전 과정에서 스크립트 오류·보안정책 위반 없음', () => {
   assert.deepEqual(problems.filter(p => !/youtube/i.test(p)), []);
 });

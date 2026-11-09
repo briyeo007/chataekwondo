@@ -610,6 +610,53 @@ test('추가 섹션 백업·복구: 게시 → 백업 → 삭제 → cms:restore
   await admin('POST', 'design-publish', { rev: r3.data.rev });
 });
 
+test('메뉴 백업·복구: 게시 → 동기화 사본 → 백업 → 초기화 → 복구, 이전 디자인 되돌리기', async () => {
+  const menu = {
+    main: { order: ['about', 'index', 'gallery', 'contact', 'news', 'register-adult'], children: ['greeting', 'instructor', 'philosophy', 'facility'], items: { gallery: { label: '사진첩' }, contact: { hidden: true } } },
+    legacy: { items: { news: { label: '옛 소식' } } },
+  };
+  const design = { schema: 1, menu };
+  let rev = await draftRev();
+  const saved = await admin('POST', 'design-draft', { data: design, rev });
+  assert.equal(saved.status, 200, JSON.stringify(saved.data));
+  assert.deepEqual(saved.data.data.menu, menu);
+  rev = saved.data.rev;
+  assert.doesNotMatch((await page('/news.html')).html, /사진첩/); // 임시 저장은 홈페이지에 영향 없음
+  assert.equal((await admin('POST', 'design-publish', { rev })).status, 200);
+  const live = (await page('/news.html')).html;
+  assert.match(live, /<a href="gallery\.html">사진첩<\/a>/);
+  assert.doesNotMatch(live, /<a href="contact\.html">/);
+  assert.match((await page('/gallery.html')).html, /<a href="contact\.html">오시는 길<\/a>/); // 다른 구성은 그대로
+
+  assert.equal(runSync().status, 0);
+  assert.deepEqual(JSON.parse(readFileSync(join(CONTENT, 'design.json'), 'utf8')).data.menu, menu);
+
+  const dir = join(WORK, 'menu-backup');
+  const script = name => join(ROOT, 'scripts', name);
+  assert.equal(spawnSync(process.execPath, [script('cms-backup.mjs'), '--env', ENV_FILE, '--out', dir, '--no-files'], { encoding: 'utf8' }).status, 0);
+  rev = await draftRev();
+  rev = (await admin('POST', 'design-draft', { data: { schema: 1 }, rev })).data.rev;
+  await admin('POST', 'design-publish', { rev });
+  assert.doesNotMatch((await page('/news.html')).html, /사진첩/);
+
+  const apply = spawnSync(process.execPath, [script('cms-restore.mjs'), dir, '--env', ENV_FILE, '--apply', '--yes'], { encoding: 'utf8' });
+  assert.equal(apply.status, 0, apply.stdout + apply.stderr);
+  assert.match((await page('/news.html')).html, /사진첩/);
+  assert.deepEqual((await getDesign()).published.data.menu, menu);
+
+  const st = await getDesign();
+  const empty = st.history.find(h => h.kind === 'publish' && h.id !== st.published.id);
+  const r1 = await admin('POST', 'design-restore', { id: empty.id, rev: await draftRev() });
+  await admin('POST', 'design-publish', { rev: r1.data.rev });
+  assert.doesNotMatch((await page('/news.html')).html, /사진첩/);
+  const r2 = await admin('POST', 'design-restore', { id: st.published.id, rev: r1.data.rev });
+  await admin('POST', 'design-publish', { rev: r2.data.rev });
+  assert.match((await page('/news.html')).html, /사진첩/);
+  const r3 = await admin('POST', 'design-restore', { id: 'original', rev: r2.data.rev });
+  await admin('POST', 'design-publish', { rev: r3.data.rev });
+  assert.doesNotMatch((await page('/news.html')).html, /cms-design-menu|사진첩/);
+});
+
 /* ── 미리보기 ─────────────────────────────────────────────── */
 async function preview(query) {
   const res = await fetch(`${SITE}/api/admin/preview?${query}`, { headers: cookie ? { Cookie: cookie } : {} });

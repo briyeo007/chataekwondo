@@ -297,6 +297,59 @@ test('메뉴: 설정한 구성만 바뀌고 다른 구성 페이지는 그대로
   for (const f of ['post-kbs.html', 'contact.html', 'directions.html']) assert.equal(applyDesign(file(f), 'x', d), file(f), f);
 });
 
+test('메뉴: 모두 숨기기·긴 이름은 거부, 묶음을 숨기면 하위 메뉴 전체 숨김 허용', () => {
+  const hide = keys => Object.fromEntries(keys.map(k => [k, { hidden: true }]));
+  const topKeys = MENU_VARIANTS.main.top.map(x => x.key);
+  const childKeys = MENU_VARIANTS.main.children.map(x => x.key);
+  assert.throws(() => validateDesign(D({ menu: { main: { items: hide(topKeys) } } })), /모두 숨길 수는 없습니다/);
+  assert.throws(() => validateDesign(D({ menu: { main: { items: hide(childKeys) } } })), /하위 메뉴를 모두 숨기려면/);
+  assert.doesNotThrow(() => validateDesign(D({ menu: { main: { items: hide([...childKeys, 'about']) } } })));
+  assert.throws(() => validateDesign(D({ menu: { main: { items: { news: { label: 'x'.repeat(16) } } } } })), /1~15자/);
+  assert.doesNotThrow(() => validateDesign(D({ menu: { main: { items: { greeting: { label: 'x'.repeat(30) } } } } })));
+});
+
+test('메뉴: 이름·순서·숨김을 함께 바꿔도 모든 페이지의 연결 주소는 그대로', () => {
+  const change = name => {
+    const v = MENU_VARIANTS[name];
+    const order = v.top.map(x => x.key).reverse();
+    const children = v.children.map(x => x.key).reverse();
+    const hiddenTop = v.top.find(x => x.key === 'news').key;
+    const hiddenChild = v.children[1].key;
+    const items = Object.fromEntries([...v.top, ...v.children].map((x, i) => [x.key, { label: `새이름${i}` }]));
+    items[hiddenTop].hidden = true;
+    items[hiddenChild].hidden = true;
+    return { order, children, items, hidden: [`${hiddenTop}.html`, `${hiddenChild}.html`] };
+  };
+  const hrefs = nav => [...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]).sort();
+  for (const name of Object.keys(MENU_VARIANTS)) {
+    const { hidden, ...cfg } = change(name);
+    const d = D({ menu: { [name]: cfg } });
+    let changed = 0;
+    for (const f of htmlFiles) {
+      const html = file(f);
+      if (!navOf(html)) continue;
+      const out = applyDesign(html, 'x', d);
+      if (out === html) continue;
+      changed++;
+      const left = [...hrefs(navOf(html))];
+      for (const h of hidden) left.splice(left.indexOf(h), 1); // 숨긴 항목만 빠지고 나머지 주소는 동일
+      assert.deepEqual(hrefs(navOf(out)), left, `${name} ${f}`);
+      assert.doesNotMatch(navOf(out), /href="[^"]*새이름/);
+    }
+    assert.equal(changed, { main: 16, register: 4, legacy: 7 }[name], name);
+  }
+});
+
+test('메뉴: 숨김만 바꾸면 보완 CSS 없음, 이름 변경·묶음 이동 시에만 추가', () => {
+  const html = file('index.html');
+  const menuStyle = d => applyDesign(html, 'index', D({ menu: { main: d } })).match(/<style id="cms-design-menu">(.*?)<\/style>/)?.[1];
+  assert.equal(menuStyle({ items: { news: { hidden: true } } }), undefined);
+  assert.equal(menuStyle({ order: ['about', 'index', 'gallery', 'contact', 'news', 'register-adult'] }), undefined);
+  assert.match(menuStyle({ items: { news: { label: '소식' } } }), /min-width:821px.*flex-wrap:wrap/);
+  assert.match(menuStyle({ order: ['index', 'gallery', 'contact', 'news', 'register-adult', 'about'] }), /right:0!important/);
+  assert.equal(applyDesign(html, 'index', D({ menu: { legacy: { items: { news: { label: '소식' } } } } })), html);
+});
+
 test('디자인 적용 오류 시 원래 페이지 표시', () => {
   const html = file('greeting.html');
   assert.equal(applyDesign(html, 'greeting', { schema: 1, theme: { css: 'x' } }), html);

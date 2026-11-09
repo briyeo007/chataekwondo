@@ -2,6 +2,7 @@
 // 값은 디자인 데이터(data.sections.index)에 기본값이 아닌 것만 남긴다.
 import { $, esc, toast, busy, modal, confirmBox, friendlyError } from '../ui.js';
 import { uploadImage, pickFiles, checkFile } from '../upload.js';
+import { attachSort } from './sortable.js';
 
 const OPTION_LABELS = {
   spacing: { original: '원래대로', compact: '좁게', wide: '넓게' },
@@ -210,36 +211,7 @@ export function createSectionsPanel({ root, catalog, getData, onChange, onFocus 
     commit();
   }
 
-  let drag = null;
-  root.addEventListener('pointerdown', e => {
-    const handle = e.target.closest('[data-handle]');
-    if (!handle) return;
-    e.preventDefault();
-    const row = handle.closest('.sec-row');
-    handle.setPointerCapture(e.pointerId);
-    row.classList.add('dragging');
-    drag = { row, handle, before: [...row.parentElement.children].map(r => r.dataset.id) };
-  });
-  root.addEventListener('pointermove', e => {
-    if (!drag) return;
-    const list = drag.row.parentElement;
-    const next = [...list.children].filter(r => r !== drag.row)
-      .find(r => { const b = r.getBoundingClientRect(); return e.clientY < b.top + b.height / 2; });
-    if (next) { if (next !== drag.row.nextElementSibling) list.insertBefore(drag.row, next); }
-    else if (list.lastElementChild !== drag.row) list.appendChild(drag.row);
-  });
-  const endDrag = () => {
-    if (!drag) return;
-    const { row, before } = drag;
-    drag = null;
-    row.classList.remove('dragging');
-    const after = [...row.parentElement.children].map(r => r.dataset.id);
-    if (sameList(before, after)) return;
-    applyVisibleOrder(after);
-    commit();
-  };
-  root.addEventListener('pointerup', endDrag);
-  root.addEventListener('pointercancel', endDrag);
+  attachSort(root, { row: '.sec-row', onEnd: after => { applyVisibleOrder(after); commit(); } });
 
   /* ── 사진 ────────────────────────────────────────── */
   async function chooseImage(btn) {

@@ -7,6 +7,7 @@ import { HttpError } from './content.js';
 export const SCHEMA_VERSION = 1;
 const MAX_JSON = 100 * 1024;
 const MAX_LABEL = 30;
+const MAX_TOP_LABEL = 15; // 가로로 나란히 표시되는 상단 메뉴는 더 짧게
 
 export const DEFAULT_COLORS = Object.freeze({ accent: '#fcaf3b', dark: '#14171c', light: '#f8f8f8', page: '#ffffff' });
 
@@ -78,16 +79,22 @@ const ABOUT_LABEL = '도장 소개';
 export const MENU_VARIANTS = Object.freeze({
   main: {
     label: '기본 메뉴',
+    desc: '메인 화면, 관장님 인사말, 교육 철학, 시설 안내, 도장 소식, 가입 신청서, 대부분의 소식 글',
+    preview: { page: 'index', label: '메인 화면' },
     top: [link('index', 'HOME'), link('about', ABOUT_LABEL), link('gallery', '갤러리'), link('contact', '오시는 길'), link('news', '도장 소식'), link('register-adult', '가입 신청')],
     children: [link('instructor', '지도자 소개'), link('greeting', '관장님 인사말'), link('philosophy', '교육 철학'), link('facility', '시설 안내')],
   },
   register: {
     label: '가입 안내 연결 메뉴',
+    desc: '갤러리, 지도자 소개, 오시는 길, 가입 안내',
+    preview: { page: 'gallery', label: '갤러리' },
     top: [link('index', 'HOME'), link('about', ABOUT_LABEL), link('gallery', '갤러리'), link('contact', '오시는 길'), link('news', '도장 소식'), link('register', '가입 신청')],
     children: [link('instructor', '지도자 소개'), link('greeting', '관장님 인사말'), link('philosophy', '교육 철학'), link('facility', '시설 안내')],
   },
   legacy: {
     label: '이전 소식 글 메뉴',
+    desc: '예전에 올린 소식 글 7개',
+    preview: { posts: ['france-millau', 'water-sports', 'kbs', 'france-cagnes', '4th-degree', 'disability-class', 'poomsae-tournament'], label: '이전 소식 글 예시' },
     top: [link('index', 'HOME'), link('about', ABOUT_LABEL), link('news', '도장 소식'), link('register-adult', '가입 신청')],
     children: [link('greeting', '관장님 인사말'), link('philosophy', '차 태권도의 철학 및 교육 목표'), link('facility', '도장 시설 안내'), link('directions', '오시는 길')],
   },
@@ -102,7 +109,7 @@ export const DESIGN_CATALOG = Object.freeze({
   textAlign: TEXT_ALIGN, imagePosition: IMAGE_POSITION, imageWidth: IMAGE_WIDTH, textSize: TEXT_SIZE,
   sections: { index: INDEX_SECTIONS },
   templates: SECTION_TEMPLATES, buttonTargets: BUTTON_TARGETS,
-  limits: { added: MAX_ADDED, photos: MAX_PHOTOS, ...LIMITS },
+  limits: { added: MAX_ADDED, photos: MAX_PHOTOS, menuTop: MAX_TOP_LABEL, menuChild: MAX_LABEL, ...LIMITS },
   menus: MENU_VARIANTS,
 });
 
@@ -141,10 +148,10 @@ function permutation(v, ids, where) {
   return v.every((x, i) => x === ids[i]) ? null : [...v];
 }
 
-function label(v, where) {
+function label(v, where, max) {
   if (typeof v !== 'string') fail(`${where}: 형식 오류`);
   const s = v.trim();
-  if (!s || s.length > MAX_LABEL) fail(`${where}: 메뉴 이름은 1~${MAX_LABEL}자로 입력해 주세요`);
+  if (!s || s.length > max) fail(`${where}: 메뉴 이름은 1~${max}자로 입력해 주세요`);
   // eslint-disable-next-line no-control-regex
   if (/[\u0000-\u001f\u007f<>]/.test(s)) fail(`${where}: 사용할 수 없는 문자가 있습니다`);
   return s;
@@ -304,7 +311,8 @@ function menuVariant(raw, name, def) {
       const cfg = raw.items[item.key];
       known(cfg, ['label', 'hidden'], `${where} ${item.label}`);
       const c = {};
-      if (cfg.label !== undefined) { const l = label(cfg.label, `${where} ${item.label}`); if (l !== item.label) c.label = l; }
+      const max = topKeys.includes(item.key) ? MAX_TOP_LABEL : MAX_LABEL;
+      if (cfg.label !== undefined) { const l = label(cfg.label, `${where} ${item.label}`, max); if (l !== item.label) c.label = l; }
       if (cfg.hidden !== undefined) {
         if (typeof cfg.hidden !== 'boolean') fail(`${where} ${item.label}: 숨김 값 오류`);
         if (cfg.hidden) c.hidden = true;
@@ -312,6 +320,10 @@ function menuVariant(raw, name, def) {
       if (Object.keys(c).length) items[item.key] = c;
     }
     if (Object.keys(items).length) out.items = items;
+    // 메뉴가 통째로 사라지거나, 펼쳐도 아무것도 없는 묶음이 생기지 않게 한다
+    const shown = list => list.some(x => !items[x.key]?.hidden);
+    if (!shown(def.top)) fail(`${where}: 상단 메뉴를 모두 숨길 수는 없습니다`);
+    if (!items.about?.hidden && !shown(def.children)) fail(`${where}: ${ABOUT_LABEL}의 하위 메뉴를 모두 숨기려면 ${ABOUT_LABEL}를 숨겨 주세요`);
   }
   return Object.keys(out).length ? out : null;
 }

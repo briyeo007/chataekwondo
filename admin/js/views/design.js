@@ -4,6 +4,7 @@ import { db } from '../api.js';
 import { $, $$, esc, toast, busy, modal, confirmBox, fmtDateTime, friendlyError } from '../ui.js';
 import { go, setDirty } from '../app.js';
 import { createSectionsPanel } from './design-sections.js';
+import { createMenuPanel } from './design-menu.js';
 
 const COLOR_FIELDS = [
   { key: 'accent', label: '포인트 색', desc: '강조 글자와 주요 버튼' },
@@ -94,8 +95,10 @@ export async function renderDesign(main) {
       <div class="ds-tabs" role="tablist">
         <button type="button" role="tab" class="on" aria-selected="true" data-tab="theme">전체 디자인</button>
         <button type="button" role="tab" aria-selected="false" data-tab="sections">메인 페이지 섹션</button>
+        <button type="button" role="tab" aria-selected="false" data-tab="menu">메뉴 관리</button>
       </div>
       <div class="ds-panel" data-sections hidden></div>
+      <div class="ds-panel" data-menu hidden></div>
       <form class="ds-panel" data-theme-panel novalidate>
         <section class="ds-group">
           <h2>색상 조합</h2>
@@ -157,6 +160,15 @@ export async function renderDesign(main) {
     onChange: () => changed(),
     onFocus: id => { pendingFocus = id; sendFocus(); },
   });
+  const menuRoot = $('[data-menu]', main);
+  const menus = createMenuPanel({
+    root: menuRoot,
+    catalog,
+    getData: () => data,
+    onChange: () => changed(),
+    onVariant: name => showMenuPage(name),
+  });
+  let tab = 'theme';
   let pendingFocus = null;
   function sendFocus() {
     if (pendingFocus && frame) frame.contentWindow.postMessage({ type: 'cms-preview-focus', id: pendingFocus }, '*');
@@ -240,10 +252,12 @@ export async function renderDesign(main) {
   // 불러오기·취소처럼 데이터 전체가 바뀔 때 섹션 목록도 다시 그린다
   function reloadAll() {
     sections.render();
+    menus.render();
     changed();
   }
 
   function openTab(name) {
+    tab = name;
     for (const b of $$('[data-tab]', main)) {
       const on = b.dataset.tab === name;
       b.classList.toggle('on', on);
@@ -251,7 +265,9 @@ export async function renderDesign(main) {
     }
     form.hidden = name !== 'theme';
     sectionsRoot.hidden = name !== 'sections';
+    menuRoot.hidden = name !== 'menu';
     if (name === 'sections' && target !== 'page=index') showPage('page=index');
+    if (name === 'menu') showMenuPage(menus.variant);
   }
 
   /* ── 미리보기 ──────────────────────────────────────── */
@@ -303,13 +319,21 @@ export async function renderDesign(main) {
     layoutDevice();
   }
 
-  function showPage(value) {
+  /** 고른 메뉴 구성을 실제로 쓰는 페이지를 맨 위부터 보여 준다 */
+  function showMenuPage(name) {
+    const { page, posts: slugs, label } = catalog.menus[name].preview;
+    if (page) return showPage(`page=${page}`, label);
+    const slug = slugs.find(s => posts.some(p => p.slug === s && p.is_published !== false && !p.deleted_at)) ?? slugs[0];
+    return showPage(`post=${slug}`, label);
+  }
+
+  function showPage(value, label) {
     target = value;
     scrollY = 0;
     const select = $('[data-page]', main);
     if (![...select.options].some(o => o.value === value)) {
       const pageName = value.split('=')[1];
-      select.add(new Option(pageName, value));
+      select.add(new Option(label ?? pageName, value));
     }
     select.value = value;
     refreshPreview();
@@ -319,7 +343,7 @@ export async function renderDesign(main) {
     if (!main.isConnected) { window.removeEventListener('message', onMessage); observer.disconnect(); return; }
     if (!frame || e.source !== frame.contentWindow || !e.data) return;
     if (e.data.type === 'cms-preview-y' && typeof e.data.y === 'number') scrollY = e.data.y;
-    if (e.data.type === 'cms-preview-select' && typeof e.data.id === 'string' && target === 'page=index') {
+    if (e.data.type === 'cms-preview-select' && typeof e.data.id === 'string' && target === 'page=index' && tab !== 'menu') {
       openTab('sections');
       sections.select(e.data.id);
     }
@@ -457,6 +481,7 @@ export async function renderDesign(main) {
   $('[data-page]', main).addEventListener('change', e => showPage(e.target.value));
 
   sections.render();
+  menus.render();
   paintControls();
   paintStatus();
   layoutDevice();
