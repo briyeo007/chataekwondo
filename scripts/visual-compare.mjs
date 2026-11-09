@@ -5,7 +5,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
-import { ROOT, CMS_PAGES } from './lib/extract.mjs';
+import { ROOT, CMS_PAGES, DESIGN_ONLY_PAGES } from './lib/extract.mjs';
 import { readdirSync } from 'node:fs';
 
 const [A, B] = process.argv.slice(2);
@@ -13,7 +13,7 @@ if (!A || !B) { console.error('사용법: node scripts/visual-compare.mjs <원�
 const OUT = join(ROOT, '.cms', 'visual');
 mkdirSync(OUT, { recursive: true });
 
-const pages = [...CMS_PAGES.map(p => `/${p}.html`), ...readdirSync(ROOT).filter(f => /^post-.+\.html$/.test(f) && f !== 'post-register-form.html').map(f => `/${f}`)];
+const pages = [...[...CMS_PAGES, ...DESIGN_ONLY_PAGES].map(p => `/${p}.html`), ...readdirSync(ROOT).filter(f => /^post-.+\.html$/.test(f) && f !== 'post-register-form.html').map(f => `/${f}`)];
 const VIEWPORTS = { pc: { width: 1280, height: 900 }, mobile: { width: 390, height: 844 } };
 const ALLOW = [/^http:\/\/localhost/, /fonts\.(googleapis|gstatic)\.com/, /cdn\.jsdelivr\.net/, /unpkg\.com/];
 

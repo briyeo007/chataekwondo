@@ -9,6 +9,7 @@ import {
 } from './_lib/content.js';
 import { kvConfigured } from './_lib/kv.js';
 import { putMedia, deleteMedia, mediaConfigured } from './_lib/media.js';
+import { getDesignState, saveDraft, discardDraft, publishDesign, restoreDesign, designMediaInUse } from './_lib/design-store.js';
 
 const MAX_UPLOAD = 4.4 * 1024 * 1024; // Vercel 함수 요청 한도(4.5MB) 이내
 const UPLOAD_FOLDERS = new Set(['gallery', 'posts', 'pages']);
@@ -29,7 +30,8 @@ async function deleteMediaIfUnused(path) {
   if (!entry) return;
   const used = Object.values(doc.gallery).some(g => g.storage_path === path || g.src === entry.url)
     || Object.values(doc.posts).some(p => p.cover_url === entry.url || p.card_image_url === entry.url)
-    || Object.values(doc.blocks).some(b => b.value === entry.url);
+    || Object.values(doc.blocks).some(b => b.value === entry.url)
+    || (await designMediaInUse(doc)).has(entry.url);
   if (used) return;
   await deleteMedia(entry.url);
   await removeMedia(path);
@@ -104,6 +106,13 @@ const PRIVATE = {
   // 변경 기록
   'GET revisions': async req => loadRevisions(Math.min(500, Number(query(req).get('limit')) || 150)),
   'POST restore': async req => restoreRevision((await readJson(req)).id),
+
+  // 디자인: 임시 저장은 운영에 영향이 없고, 게시해야 홈페이지에 반영된다
+  'GET design': async () => getDesignState(),
+  'POST design-draft': async req => { const b = await readJson(req, 256 * 1024); return saveDraft(b.data, b.rev); },
+  'DELETE design-draft': async req => discardDraft(query(req).get('rev')),
+  'POST design-publish': async req => publishDesign((await readJson(req)).rev),
+  'POST design-restore': async req => { const b = await readJson(req); return restoreDesign(b.id, b.rev); },
 
   // 사진 업로드 (브라우저에서 JPEG로 변환된 파일)
   'POST upload': async req => {

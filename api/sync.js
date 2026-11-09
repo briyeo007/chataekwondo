@@ -7,6 +7,7 @@ import {
 } from './_lib/content.js';
 import * as auth from './_lib/auth.js';
 import { putMedia, listMedia, deleteMedia } from './_lib/media.js';
+import { importDesignBackup } from './_lib/design-store.js';
 
 const BACKUP_KEEP_DAYS = 30;
 
@@ -66,6 +67,12 @@ const ROUTES = {
 
   // 전체 백업 (변경 기록 포함)
   'GET backup': async () => exportAll({ revisions: true }),
+
+  // 백업에서 디자인 복구 (npm run cms:restore). dry: 바뀌는 내용만 확인
+  'POST design-import': async req => {
+    const b = await readJson(req, 4 * 1024 * 1024);
+    return importDesignBackup(b, { dry: !!b.dry });
+  },
 
   // 관장님 계정
   'POST admin-link': async () => ({ token: await auth.createSetupToken() }),

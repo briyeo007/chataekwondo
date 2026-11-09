@@ -64,7 +64,7 @@
       "dest": "/api/render?page=index"
     },
     {
-      "src": "/(news|gallery|greeting|instructor|philosophy)\\.html",
+      "src": "/(news|gallery|greeting|instructor|philosophy|facility|directions|contact|register|register-adult|register-kids|register-blue|register-red|register-thanks)\\.html",
       "dest": "/api/render?page=$1"
     },
     {

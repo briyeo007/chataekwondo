@@ -5,7 +5,7 @@
 import { writeFileSync, mkdirSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'parse5';
-import { ROOT, CMS_PAGES, read, extractAll } from './lib/extract.mjs';
+import { ROOT, CMS_PAGES, DESIGN_ONLY_PAGES, read, extractAll } from './lib/extract.mjs';
 
 const args = process.argv.slice(2);
 const dataArg = args.includes('--data') ? args[args.indexOf('--data') + 1] : null;
@@ -70,7 +70,7 @@ const report = (name, orig, rendered, mode) => {
   else console.log(`✓ ${name} [${mode}]`);
 };
 
-for (const page of CMS_PAGES) {
+for (const page of [...CMS_PAGES, ...DESIGN_ONLY_PAGES]) {
   const r = await render(`page=${page}`);
   report(`${page}.html`, read(`${page}.html`), r.body, r.mode);
 }

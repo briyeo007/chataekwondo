@@ -233,11 +233,28 @@ export async function removeMedia(path) {
   await mutate(async doc => { delete doc.media[path]; });
 }
 
+/* ── 디자인 저장 위치 (게시본은 doc.design, 자세한 내용은 design-store.js) ── */
+export const DESIGN_DRAFT_KEY = 'cms:design:draft';
+export const designRevKey = id => `cms:design:rev:${id}`;
+
+/** 백업용: 임시 저장본과 디자인 기록 전체 */
+async function exportDesignStore(doc) {
+  const s = await kv();
+  const ids = (doc.design_history || []).map(h => h.id);
+  const [draft, ...snaps] = await s.mget([DESIGN_DRAFT_KEY, ...ids.map(designRevKey)]);
+  const snapshots = {};
+  ids.forEach((id, i) => { if (snaps[i]) snapshots[id] = JSON.parse(snaps[i]); });
+  return { draft: draft ? JSON.parse(draft) : null, snapshots };
+}
+
 /* ── 전체 내보내기 (동기화·백업) ─────────────────────────────── */
 export async function exportAll({ revisions = false } = {}) {
   const loaded = await loadDoc();
   const bodies = await loadBodies(Object.keys(loaded.doc.posts));
-  return { ver: loaded.ver, doc: loaded.doc, bodies, ...(revisions ? { revisions: await loadRevisions(500) } : {}) };
+  return {
+    ver: loaded.ver, doc: loaded.doc, bodies,
+    ...(revisions ? { revisions: await loadRevisions(500), design_store: await exportDesignStore(loaded.doc) } : {}),
+  };
 }
 
 /* ── 최초 이전: 없는 항목만 추가 (기존 데이터는 절대 덮어쓰지 않음) ───── */

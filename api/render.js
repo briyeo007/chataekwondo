@@ -8,9 +8,12 @@ import { applySlots } from './_lib/slots.js';
 import { renderPost } from './_lib/post.js';
 import { sanitize } from './_lib/sanitize.js';
 import { newsCards, indexNewsCards, galleryItems, GALLERY_PANES } from './_lib/lists.js';
+import { applyDesign } from './_lib/design-render.js';
 
 const ROOT = process.cwd();
-const PAGES = new Set(['index', 'news', 'gallery', 'greeting', 'instructor', 'philosophy']);
+// 콘텐츠 영역이 없는 페이지도 디자인 적용을 위해 이곳을 거친다 (vercel.json routes 와 일치해야 함)
+const PAGES = new Set(['index', 'news', 'gallery', 'greeting', 'instructor', 'philosophy',
+  'facility', 'directions', 'contact', 'register', 'register-adult', 'register-kids', 'register-blue', 'register-red', 'register-thanks']);
 const CACHE_OK = 'public, max-age=0, s-maxage=30, stale-while-revalidate=300';
 const CACHE_FALLBACK = 'public, max-age=0, s-maxage=10';
 
@@ -60,7 +63,7 @@ async function renderPage(page, res) {
   if (!data) return send(res, 200, tpl, CACHE_FALLBACK, 'fallback');
   const blocks = new Map((data.blocks || []).map(b => [b.key, b]));
   const out = applySlots(tpl, blocks, buildLists(page, data), sanitize);
-  return send(res, 200, out, CACHE_OK, data.source || 'db');
+  return send(res, 200, applyDesign(out, page, data.design), CACHE_OK, data.source || 'db');
 }
 
 async function renderPostPage(slug, res) {
@@ -84,7 +87,7 @@ async function renderPostPage(slug, res) {
     return file ? send(res, 200, file, CACHE_OK, 'static') : send(res, 404, NOT_FOUND, CACHE_OK, mode);
   }
   const tpl = file || (await readTemplate('api/_lib/post-template.html'));
-  return send(res, 200, renderPost(tpl, result.post, sanitize), CACHE_OK, mode);
+  return send(res, 200, applyDesign(renderPost(tpl, result.post, sanitize), 'post', result.design), CACHE_OK, mode);
 }
 
 export default async function handler(req, res) {

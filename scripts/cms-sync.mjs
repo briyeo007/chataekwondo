@@ -13,7 +13,7 @@ import { join, dirname } from 'node:path';
 import { createHash } from 'node:crypto';
 import { ROOT } from './lib/extract.mjs';
 import { loadEnv, api, download, flag } from './lib/remote.mjs';
-import { exportToFiles, exportToBase, readContentDir, diffLocal } from './lib/content-files.mjs';
+import { exportToFiles, exportToBase, readContentDir, diffLocal, SERVER_OWNED_FILES } from './lib/content-files.mjs';
 
 // (테스트용으로 CMS_CONTENT_DIR / CMS_WORK_DIR 로 위치 변경 가능)
 const CONTENT = process.env.CMS_CONTENT_DIR || join(ROOT, 'content');
@@ -103,7 +103,7 @@ async function pull(state, touched, force) {
     const cur = readIfExists(abs);
     hashes[rel] = sha(text);
     if (cur === text) continue;
-    const locallyEdited = cur !== null && prevHashes[rel] && sha(cur) !== prevHashes[rel];
+    const locallyEdited = !SERVER_OWNED_FILES.has(rel) && cur !== null && prevHashes[rel] && sha(cur) !== prevHashes[rel];
     if (locallyEdited && (!touched || !touched.has(rel))) {
       // 아직 서버에 올리지 않은 내 수정 → 덮어쓰지 않고 다음 동기화 때 올림
       hashes[rel] = prevHashes[rel];

@@ -29,6 +29,7 @@ async function fromStore() {
     blocks: Object.values(doc.blocks),
     posts: Object.values(doc.posts),
     gallery: Object.values(doc.gallery),
+    design: doc.design?.data ?? null,
     async body(post) { return (await loadBodies([post.id]))[post.id]; },
   };
   docCache = { at: Date.now(), data };
@@ -60,6 +61,7 @@ async function fromFiles() {
     blocks: await read('blocks.json'),
     posts,
     gallery: existsSync(join(dir, 'gallery.json')) ? await read('gallery.json') : [],
+    design: existsSync(join(dir, 'design.json')) ? (await read('design.json').catch(() => null))?.data ?? null : null,
     async body(p) {
       const rd = async ext => { const f = join(dir, 'posts', `${p.slug}.${ext}.html`); return existsSync(f) ? readFile(f, 'utf8') : ''; };
       return { body_html: await rd('body'), after_html: await rd('after') };
@@ -87,6 +89,7 @@ export async function getPage(page) {
   const pick = p => Object.fromEntries(LIST_FIELDS.map(k => [k, p[k]]));
   return {
     source: s.source,
+    design: s.design ?? null,
     blocks: s.blocks.filter(b => b.page === page),
     posts: page === 'index' || page === 'news' ? s.posts.filter(visible).sort(byDate).slice(0, page === 'index' ? 6 : 500).map(pick) : [],
     gallery: page === 'gallery'
@@ -102,7 +105,7 @@ export async function getPost(slug) {
   const p = s.posts.find(x => x.slug === slug);
   if (!p) return { source: s.source, status: 'none' };
   if (!visible(p)) return { source: s.source, status: 'hidden' };
-  return { source: s.source, status: 'ok', post: { ...p, ...(await s.body(p)) } };
+  return { source: s.source, design: s.design ?? null, status: 'ok', post: { ...p, ...(await s.body(p)) } };
 }
 
 export function configured() {

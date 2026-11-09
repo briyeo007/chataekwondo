@@ -45,9 +45,19 @@ try {
   const files = Object.keys(backup.doc.media || {}).filter(p => !cur.doc.media?.[p] && existsSync(join(dir, 'media', p)));
   console.log(`사진: 다시 올릴 파일 ${files.length}개`);
 
-  if (!plan.length && !files.length) { console.log('✓ 복구할 내용 없음 (백업과 동일)'); process.exit(0); }
+  // 디자인: 디자인 기능 이전에 만든 백업에는 디자인이 없으므로 현재 디자인을 그대로 둔다
+  const designBackup = backup.doc.design
+    ? { published: backup.doc.design, history: backup.doc.design_history || [], store: backup.design_store || {} } : null;
+  let designChanged = false;
+  if (designBackup) {
+    const d = await api('POST', 'design-import', { ...designBackup, dry: true });
+    designChanged = d.changed;
+    console.log(`디자인: 게시본 ${d.published ? '되돌림' : '같음'}, 임시 저장본 ${d.draft ? '되돌림' : '같음'}, 다시 추가할 기록 ${d.history}개`);
+  } else console.log('디자인: 백업에 디자인 없음 (현재 디자인 유지)');
+
+  if (!plan.length && !files.length && !designChanged) { console.log('✓ 복구할 내용 없음 (백업과 동일)'); process.exit(0); }
   if (!flag('apply')) { console.log('\n미리보기입니다. 실제로 복구하려면 --apply 를 붙이세요.'); process.exit(0); }
-  if (!(await confirm(`${plan.length}개 항목, 사진 ${files.length}개를 복구합니다.`))) process.exit(0);
+  if (!(await confirm(`${plan.length}개 항목, 사진 ${files.length}개${designChanged ? ', 디자인' : ''}을 복구합니다.`))) process.exit(0);
 
   const TYPES = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
   for (const p of files) {
@@ -56,5 +66,6 @@ try {
   const { results } = await api('POST', 'push', { changes: plan.map((p, i) => ({ ref: String(i), table: p.table, key: p.key, id: p.id, version: p.version, data: p.data, actor: 'restore' })) });
   const failed = results.filter(r => !r.ok);
   failed.forEach(r => console.log(`✗ ${plan[+r.ref].label}: ${r.message}`));
+  if (designChanged) { await api('POST', 'design-import', designBackup); console.log('✓ 디자인 복구'); }
   console.log(`✓ 복구 ${results.length - failed.length}건${failed.length ? `, 실패 ${failed.length}건 (다시 실행하면 재시도)` : ''}. npm run cms:verify 로 확인하세요.`);
 } catch (e) { fail(e); }

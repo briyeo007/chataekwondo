@@ -6,6 +6,7 @@
 //   posts/<slug>.json       글 정보 (새 파일 = 새 글)
 //   posts/<slug>.body.html  글 본문
 //   posts/<slug>.after.html 본문 아래 영역 (블로그 링크·현장 사진)
+//   design.json             게시된 디자인 사본 (서버 → PC 한 방향, 여기서 고쳐도 서버에 올라가지 않음)
 //   media/...               관장님이 올린 사진 사본 (원본은 Supabase Storage)
 //   _충돌/                   동시에 수정되어 반영하지 못한 내 수정본
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
@@ -28,7 +29,11 @@ const README = `# content/ — 관리자 페이지 콘텐츠 사본 (자동 동�
 - 새 글: posts/<영문-slug>.json (+ .body.html) 파일을 만들면 추가됩니다. 주소는 /post-<slug>.html
 - 삭제는 관리자 페이지의 휴지통을 사용하세요 (여기서 지워도 서버에서는 삭제되지 않고 다시 생깁니다).
 - media/ 는 사진 사본입니다 (배포에는 포함되지 않음).
+- design.json 은 게시된 디자인의 사본입니다. 디자인은 관리자 페이지에서만 바꿀 수 있고, 여기서 고치면 다음 동기화 때 서버 내용으로 되돌아갑니다.
 `;
+
+/** 서버가 원본이라 PC 수정분을 지키지 않고 항상 서버 내용으로 덮어쓰는 파일 */
+export const SERVER_OWNED_FILES = new Set(['design.json']);
 
 /** 서버 내보내기 → { 상대경로: 파일내용 } */
 export function exportToFiles(exp) {
@@ -40,6 +45,7 @@ export function exportToFiles(exp) {
   files['gallery.json'] = json(Object.values(doc.gallery).filter(g => !g.deleted_at)
     .sort((a, b) => a.pane.localeCompare(b.pane) || a.sort - b.sort || String(a.created_at).localeCompare(String(b.created_at)))
     .map(g => ({ id: g.id, ...pick(g, GALLERY_FIELDS) })));
+  if (doc.design) files['design.json'] = json({ id: doc.design.id, published_at: doc.design.published_at, data: doc.design.data });
   for (const p of Object.values(doc.posts).filter(p => !p.deleted_at)) {
     files[`posts/${p.slug}.json`] = json({ id: p.id, ...pick(p, POST_FIELDS) });
     files[`posts/${p.slug}.body.html`] = bodies[p.id]?.body_html || '';
@@ -131,5 +137,6 @@ export function exportToRenderData(exp) {
     blocks: Object.values(doc.blocks),
     posts: Object.values(doc.posts).map(p => ({ ...p, ...(bodies[p.id] || {}) })),
     gallery: Object.values(doc.gallery),
+    design: doc.design?.data ?? null,
   };
 }

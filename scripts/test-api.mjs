@@ -347,6 +347,219 @@ test('저장소 장애 시 content/ 사본으로 표시', async () => {
   } finally { s2.kill(); }
 });
 
+/* ── 디자인: 임시 저장 · 게시 · 복구 · 백업 · 동기화 ─────────────── */
+const designA = { schema: 1, theme: { colors: { accent: '#00aa11' } } };
+const designB = { schema: 1, theme: { colors: { accent: '#3366cc' } } };
+const getDesign = async () => (await admin('GET', 'design')).data;
+const draftRev = async () => (await getDesign()).draft?.rev ?? 0;
+
+test('디자인: 로그인 없이는 조회·저장·게시 불가, 다른 사이트 요청 차단', async () => {
+  const saved = cookie;
+  cookie = '';
+  assert.equal((await admin('GET', 'design')).status, 401);
+  assert.equal((await admin('POST', 'design-draft', { data: designA, rev: 0 })).status, 401);
+  assert.equal((await admin('POST', 'design-publish', { rev: 0 })).status, 401);
+  assert.equal((await admin('POST', 'design-restore', { id: 'original', rev: 0 })).status, 401);
+  cookie = saved;
+  assert.equal((await admin('POST', 'design-publish', { rev: 0 }, { headers: { 'X-CMS': '' } })).status, 403);
+  assert.equal((await admin('POST', 'design-publish', { rev: 0 }, { headers: { Origin: 'https://evil.example' } })).status, 403);
+});
+
+test('디자인: 임시 저장은 운영에 반영되지 않고, 게시해야 반영', async () => {
+  assert.equal((await getDesign()).published, null);
+  assert.equal((await admin('POST', 'design-publish', { rev: 0 })).data.error, 'no_draft');
+  const verBefore = (await sync('GET', 'pull?since=-1')).data.ver;
+  const s1 = await admin('POST', 'design-draft', { data: designA, rev: 0 });
+  assert.equal(s1.status, 200, JSON.stringify(s1.data));
+  assert.equal(s1.data.rev, 1);
+  assert.equal((await sync('GET', 'pull?since=-1')).data.ver, verBefore); // 임시 저장은 동기화를 깨우지 않음
+  assert.doesNotMatch((await page('/')).html, /00aa11/);
+  const st = await getDesign();
+  assert.equal(st.has_unpublished, true);
+  assert.equal(st.catalog.schema, 1);
+  const pub = await admin('POST', 'design-publish', { rev: 1 });
+  assert.equal(pub.status, 200, JSON.stringify(pub.data));
+  assert.equal(pub.data.unchanged, false);
+  for (const p of ['/', '/greeting.html', '/facility.html', '/register.html', '/post-kbs.html']) assert.match((await page(p)).html, /00aa11/, p);
+  assert.equal((await getDesign()).has_unpublished, false);
+  assert.equal((await admin('POST', 'design-publish', { rev: 1 })).data.unchanged, true); // 같은 내용은 기록을 늘리지 않음
+  assert.equal((await getDesign()).history.length, 1);
+});
+
+test('디자인: 잘못된 값 거부, 다른 기기에서 먼저 저장하면 충돌', async () => {
+  const bad = await admin('POST', 'design-draft', { data: { schema: 1, theme: { colors: { accent: '</style><script>' } } }, rev: 1 });
+  assert.equal(bad.status, 400);
+  assert.equal(bad.data.error, 'invalid_design');
+  const notUploaded = { schema: 1, sections: { index: { items: { cta: { background: { image: 'https://evil.example/x.jpg' } } } } } };
+  assert.equal((await admin('POST', 'design-draft', { data: notUploaded, rev: 1 })).status, 400);
+  assert.equal((await admin('POST', 'design-draft', { data: designB, rev: 99 })).data.error, 'draft_conflict');
+  assert.equal((await admin('POST', 'design-publish', { rev: 99 })).data.error, 'draft_conflict');
+  assert.equal(await draftRev(), 1);
+});
+
+test('디자인: 이전 디자인 복구는 임시 저장본으로만, 게시 전 운영 유지, 미게시 내용 보관', async () => {
+  await admin('POST', 'design-draft', { data: designB, rev: 1 });
+  await admin('POST', 'design-publish', { rev: 2 });
+  assert.match((await page('/')).html, /3366cc/);
+  const st = await getDesign();
+  assert.deepEqual(st.history.map(h => h.kind), ['publish', 'publish']);
+  const firstId = st.history[1].id;
+  const unpublished = { schema: 1, theme: { spacing: 'wide' } };
+  await admin('POST', 'design-draft', { data: unpublished, rev: 2 });
+  const r = await admin('POST', 'design-restore', { id: firstId, rev: 3 });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.deepEqual(r.data.data, designA);
+  assert.match((await page('/')).html, /3366cc/); // 운영은 아직 그대로
+  const after = await getDesign();
+  assert.equal(after.history[0].kind, 'draft-backup');
+  await admin('POST', 'design-publish', { rev: r.data.rev });
+  assert.match((await page('/')).html, /00aa11/);
+  assert.equal((await admin('POST', 'design-restore', { id: 'nope', rev: 0 })).status, 400);
+  assert.equal((await admin('POST', 'design-restore', { id: '1234567890123-abcdef12', rev: r.data.rev })).status, 404);
+});
+
+test('디자인: 기록은 30개까지, 현재 게시본은 지워지지 않음', async () => {
+  let rev = await draftRev();
+  for (let i = 0; i < 32; i++) {
+    const data = { schema: 1, theme: { colors: { accent: `#00aa${String(i).padStart(2, '0')}` } } };
+    rev = (await admin('POST', 'design-draft', { data, rev })).data.rev;
+    assert.equal((await admin('POST', 'design-publish', { rev })).status, 200);
+  }
+  const st = await getDesign();
+  assert.equal(st.history.length, 30);
+  assert.equal(st.history[0].id, st.published.id);
+  const exp = (await sync('GET', 'backup')).data;
+  assert.equal(Object.keys(exp.design_store.snapshots).length, 30);
+});
+
+test('디자인: 글·사진 수정과 충돌 없이 함께 동작', async () => {
+  const b = (await admin('GET', 'blocks?page=index')).data.find(x => x.key === 'index.cta.title');
+  assert.equal((await admin('PATCH', 'block', { key: b.key, version: b.version, patch: { value: '디자인 후 문구 수정' } })).status, 200);
+  const html = (await page('/')).html;
+  assert.match(html, /디자인 후 문구 수정/);
+  assert.match(html, /id="cms-design"|#00aa31/);
+});
+
+test('디자인에 쓰는 사진은 갤러리에서 지워도 파일을 보존', async () => {
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), randomBytes(500)]);
+  const up = await admin('POST', 'upload?folder=gallery', jpeg, { raw: true, headers: { 'Content-Type': 'image/jpeg' } });
+  const g = await admin('POST', 'gallery', { rows: [{ pane: 'daily', src: up.data.url, storage_path: up.data.path, caption: '배경', title: '배경', sort: -2 }] });
+  let rev = await draftRev();
+  const data = { schema: 1, sections: { index: { items: { cta: { background: { image: up.data.url } } } } } };
+  const saved = await admin('POST', 'design-draft', { data, rev });
+  assert.equal(saved.status, 200, JSON.stringify(saved.data));
+  rev = saved.data.rev;
+  assert.equal((await admin('POST', 'design-publish', { rev })).status, 200);
+  assert.equal((await admin('DELETE', `gallery?id=${g.data[0].id}`)).status, 200);
+  assert.equal((await fetch(new URL(up.data.url, SITE))).status, 200);
+  assert.match((await page('/')).html, new RegExp(`url\\("${up.data.url.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}"\\)`));
+});
+
+test('디자인 동기화: 게시본이 content/design.json 에 기록, PC 수정은 서버에 안 올라가고 덮어씀', async () => {
+  assert.equal(runSync().status, 0);
+  const file = join(CONTENT, 'design.json');
+  const pub = (await getDesign()).published;
+  assert.equal(JSON.parse(readFileSync(file, 'utf8')).id, pub.id);
+  // 한 번 더: 변경 없으면 그대로
+  const ver = (await sync('GET', 'pull?since=-1')).data.ver;
+  writeFileSync(file, JSON.stringify({ id: 'x', data: { schema: 1, theme: { colors: { accent: '#ff0000' } } } }));
+  // 서버에서 변경이 있어야 pull 이 파일을 다시 쓴다
+  let rev = await draftRev();
+  rev = (await admin('POST', 'design-draft', { data: designA, rev })).data.rev;
+  await admin('POST', 'design-publish', { rev });
+  assert.equal(runSync().status, 0);
+  assert.notEqual((await sync('GET', 'pull?since=-1')).data.ver, ver);
+  assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')).data, designA);
+  assert.doesNotMatch((await page('/')).html, /#ff0000/);
+});
+
+test('디자인 사본: 저장소 장애 시 content/ 의 디자인 적용, 손상된 사본은 원본 디자인으로', async () => {
+  const port = PORT + 101;
+  const env = join(WORK, 'nostore2.env');
+  writeFileSync(env, `CMS_SITE_URL=http://localhost:${port}\n`);
+  const s2 = await startServer({ file: env, extra: { CMS_CONTENT_DIR: CONTENT, CMS_STORE_DIR: '' } }, port);
+  try {
+    const res = await fetch(`http://localhost:${port}/`);
+    assert.equal(res.headers.get('x-cms'), 'content-files');
+    assert.match(await res.text(), /00aa11/);
+  } finally { s2.kill(); }
+  const file = join(CONTENT, 'design.json');
+  const good = readFileSync(file, 'utf8');
+  writeFileSync(file, '{ 손상');
+  const s3 = await startServer({ file: env, extra: { CMS_CONTENT_DIR: CONTENT, CMS_STORE_DIR: '' } }, port);
+  try {
+    const res = await fetch(`http://localhost:${port}/`);
+    assert.equal(res.status, 200);
+    assert.doesNotMatch(await res.text(), /00aa11/);
+  } finally { s3.kill(); writeFileSync(file, good); }
+});
+
+test('디자인 백업·복구: 전체 백업 → 변경 → cms:restore 로 게시본·임시 저장본 복구', async () => {
+  const dir = join(WORK, 'restore-backup');
+  const script = name => join(ROOT, 'scripts', name);
+  const b = spawnSync(process.execPath, [script('cms-backup.mjs'), '--env', ENV_FILE, '--out', dir, '--no-files'], { encoding: 'utf8' });
+  assert.equal(b.status, 0, b.stdout + b.stderr);
+  const backup = JSON.parse(readFileSync(join(dir, 'backup.json'), 'utf8'));
+  assert.deepEqual(backup.doc.design.data, designA);
+  assert.deepEqual(backup.design_store.draft.data, designA);
+
+  let rev = await draftRev();
+  rev = (await admin('POST', 'design-draft', { data: designB, rev })).data.rev;
+  await admin('POST', 'design-publish', { rev });
+  assert.match((await page('/')).html, /3366cc/);
+
+  const preview = spawnSync(process.execPath, [script('cms-restore.mjs'), dir, '--env', ENV_FILE], { encoding: 'utf8' });
+  assert.equal(preview.status, 0, preview.stdout + preview.stderr);
+  assert.match(preview.stdout, /디자인: 게시본 되돌림/);
+  assert.match((await page('/')).html, /3366cc/); // 미리보기는 변경 없음
+
+  const apply = spawnSync(process.execPath, [script('cms-restore.mjs'), dir, '--env', ENV_FILE, '--apply', '--yes'], { encoding: 'utf8' });
+  assert.equal(apply.status, 0, apply.stdout + apply.stderr);
+  assert.match(apply.stdout, /디자인 복구/);
+  const html = (await page('/')).html;
+  assert.match(html, /00aa11/);
+  assert.doesNotMatch(html, /3366cc/);
+  const st = await getDesign();
+  assert.deepEqual(st.published.data, designA);
+  assert.deepEqual(st.draft.data, designA);
+
+  const again = spawnSync(process.execPath, [script('cms-restore.mjs'), dir, '--env', ENV_FILE], { encoding: 'utf8' });
+  assert.match(again.stdout, /디자인: 게시본 같음, 임시 저장본 같음/);
+});
+
+test('디자인 없는 옛 백업으로 복구해도 현재 디자인 유지', async () => {
+  const dir = join(WORK, 'old-backup');
+  mkdirSync(dir, { recursive: true });
+  const exp = (await sync('GET', 'backup')).data;
+  delete exp.doc.design; delete exp.doc.design_history; delete exp.design_store;
+  writeFileSync(join(dir, 'backup.json'), JSON.stringify(exp));
+  const r = spawnSync(process.execPath, [join(ROOT, 'scripts', 'cms-restore.mjs'), dir, '--env', ENV_FILE, '--apply', '--yes'], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /백업에 디자인 없음/);
+  assert.match((await page('/')).html, /00aa11/);
+});
+
+test('원본 디자인으로 되돌리기: 게시하면 첫 화면이 원래 색으로', async () => {
+  const rev = await draftRev();
+  const r = await admin('POST', 'design-restore', { id: 'original', rev });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.deepEqual(r.data.data, { schema: 1 });
+  await admin('POST', 'design-publish', { rev: r.data.rev });
+  const html = (await page('/')).html;
+  assert.doesNotMatch(html, /id="cms-design"/);
+  assert.match(html, /--accent|#fcaf3b/);
+});
+
+test('디자인 기능 후에도 기존 글·갤러리·문구 데이터 유지', async () => {
+  const exp = (await sync('GET', 'backup')).data;
+  const src = extractAll();
+  assert.equal(Object.keys(exp.doc.blocks).length, src.blocks.length);
+  for (const s of src.posts) assert.ok(Object.values(exp.doc.posts).some(p => p.slug === s.slug), s.slug);
+  assert.ok(Object.keys(exp.doc.gallery).length >= src.gallery.length);
+  assert.ok(exp.revisions.length > 0);
+  assert.equal((await admin('GET', 'me')).data.username, 'master');
+});
+
 test('모든 기기에서 로그아웃', async () => {
   assert.equal((await admin('POST', 'logout-all', {})).status, 200);
   assert.equal((await admin('GET', 'me')).status, 401);
