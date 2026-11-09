@@ -234,3 +234,49 @@ main { flex: 1; min-width: 0; padding: 28px 32px 120px; max-width: 980px; displa
 
 /* 복구 코드 */
 .recovery-code { font-family: ui-monospace, Consolas, monospace; font-size: 20px; font-weight: 700; letter-spacing: 1px; text-align: center; padding: 16px; background: var(--accent-soft); border: 2px dashed var(--accent); border-radius: 10px; word-break: break-all; user-select: all; }
+
+/* 디자인 편집 */
+main.design-main { max-width: none; padding: 18px 20px 24px; gap: 14px; }
+.ds-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ds-title { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ds-status { font-size: 13px; font-weight: 700; padding: 3px 10px; border-radius: 20px; background: #eef0f3; color: #4b5563; }
+.ds-status[data-kind=warn] { background: #fef3c7; color: #92400e; }
+.ds-status[data-kind=info] { background: #dbeafe; color: #1e40af; }
+.ds-status[data-kind=ok] { background: #dcfce7; color: #166534; }
+.ds-layout { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 16px; align-items: start; }
+.ds-panel { display: flex; flex-direction: column; gap: 12px; max-height: calc(100vh - 140px); overflow-y: auto; padding-right: 4px; }
+.ds-group { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.ds-group h2 { font-size: 16px; margin: 0; }
+.ds-palettes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ds-palette { display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 44px; padding: 10px 6px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.ds-palette:hover { border-color: var(--accent); }
+.ds-palette .dots { display: flex; gap: 4px; }
+.ds-palette i { width: 20px; height: 20px; border-radius: 50%; border: 1px solid rgba(0,0,0,.12); }
+.ds-color { display: flex; align-items: center; gap: 12px; }
+.ds-color input[type=color] { flex: none; width: 48px; height: 44px; padding: 3px; border: 1px solid #d1d5db; border-radius: 10px; background: #fff; cursor: pointer; }
+.ds-color > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ds-color b { font-size: 15px; }
+.ds-warn { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; border-radius: 8px; padding: 10px 12px; font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
+.seg { display: flex; border: 1px solid #d1d5db; border-radius: 10px; overflow: hidden; background: #fff; }
+.seg button { flex: 1; min-height: 42px; padding: 6px 8px; border: 0; border-left: 1px solid #e5e7eb; background: none; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.seg button:first-child { border-left: 0; }
+.seg button.on { background: var(--dark); color: #fff; font-weight: 700; }
+.seg button:focus-visible, .ds-palette:focus-visible { outline: 3px solid rgba(252,175,59,.6); outline-offset: -2px; }
+.ds-preview { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ds-preview-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ds-preview-bar .seg { flex: 0 1 300px; }
+.ds-page { width: auto; min-width: 160px; }
+.ds-stage { display: flex; justify-content: center; align-items: flex-start; padding: 8px; background: #e5e7eb; border-radius: var(--radius); height: calc(100vh - 260px); min-height: 380px; overflow: hidden; }
+.ds-device { position: relative; background: #fff; box-shadow: 0 4px 20px rgba(0,0,0,.18); overflow: hidden; }
+.ds-frame { position: absolute; top: 0; left: 0; border: 0; transform-origin: top left; background: #fff; }
+.ds-frame.pending { visibility: hidden; }
+.ds-history { display: flex; flex-direction: column; max-height: 50vh; overflow-y: auto; }
+.ds-history-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 2px; border-bottom: 1px solid var(--line); }
+.ds-history-row > div { display: flex; flex-direction: column; min-width: 0; }
+@media (max-width: 1000px) {
+  .ds-layout { grid-template-columns: 1fr; }
+  .ds-panel { max-height: none; overflow: visible; padding-right: 0; order: 2; }
+  .ds-preview { order: 1; }
+  .ds-stage { height: 62vh; }
+  main.design-main { padding: 14px 12px 40px; }
+}

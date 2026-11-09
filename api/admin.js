@@ -9,7 +9,8 @@ import {
 } from './_lib/content.js';
 import { kvConfigured } from './_lib/kv.js';
 import { putMedia, deleteMedia, mediaConfigured } from './_lib/media.js';
-import { getDesignState, saveDraft, discardDraft, publishDesign, restoreDesign, designMediaInUse } from './_lib/design-store.js';
+import { getDesignState, saveDraft, discardDraft, publishDesign, restoreDesign, designMediaInUse, savePreview, loadPreview } from './_lib/design-store.js';
+import { renderRoute, toPreviewHtml } from './_lib/render-page.js';
 
 const MAX_UPLOAD = 4.4 * 1024 * 1024; // Vercel 함수 요청 한도(4.5MB) 이내
 const UPLOAD_FOLDERS = new Set(['gallery', 'posts', 'pages']);
@@ -114,6 +115,22 @@ const PRIVATE = {
   'POST design-publish': async req => publishDesign((await readJson(req)).rev),
   'POST design-restore': async req => { const b = await readJson(req); return restoreDesign(b.id, b.rev); },
 
+  // 미리보기: 방문자 페이지와 같은 렌더링 코드로 만든 화면을 격리된 iframe 에 표시
+  'POST design-preview': async req => savePreview((await readJson(req, 256 * 1024)).data),
+  'GET preview': async (req, a, res) => {
+    const q = query(req);
+    const post = q.get('post');
+    const r = await renderRoute(post ? { post } : { page: q.get('page') || 'index' }, { design: await loadPreview() });
+    res.statusCode = r.status;
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    // 페이지의 외부 스크립트가 관리자 권한으로 동작하지 못하도록 항상 격리한다
+    res.setHeader('Content-Security-Policy', "sandbox allow-scripts; frame-ancestors 'self'");
+    res.end(toPreviewHtml(r.html));
+  },
+
   // 사진 업로드 (브라우저에서 JPEG로 변환된 파일)
   'POST upload': async req => {
     const folder = query(req).get('folder');
@@ -137,7 +154,8 @@ export default async function handler(req, res) {
     if (PUBLIC[key]) return send(res, 200, await PUBLIC[key](req, res));
     if (PRIVATE[key]) {
       const a = await auth.requireSession(req);
-      return send(res, 200, await PRIVATE[key](req, a, res));
+      const out = await PRIVATE[key](req, a, res);
+      return res.writableEnded ? undefined : send(res, 200, out);
     }
     throw new HttpError(404, 'not_found', '없는 요청입니다.');
   } catch (e) {

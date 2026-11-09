@@ -77,6 +77,13 @@ export const db = {
   listRevisions: (limit = 150) => call('GET', `revisions?limit=${limit}`),
   restoreRevision: id => call('POST', 'restore', { id }),
 
+  // 디자인
+  getDesign: () => call('GET', 'design'),
+  saveDesignDraft: (data, rev) => call('POST', 'design-draft', { data, rev }),
+  previewDesign: data => call('POST', 'design-preview', { data }),
+  publishDesign: rev => call('POST', 'design-publish', { rev }),
+  restoreDesign: (id, rev) => call('POST', 'design-restore', { id, rev }),
+
   // 사진 업로드 (JPEG Blob)
   upload: (blob, folder) => call('POST', `upload?folder=${encodeURIComponent(folder)}`, blob, { raw: true, contentType: 'image/jpeg' }),
 };

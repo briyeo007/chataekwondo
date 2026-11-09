@@ -550,6 +550,55 @@ test('원본 디자인으로 되돌리기: 게시하면 첫 화면이 원래 색
   assert.match(html, /--accent|#fcaf3b/);
 });
 
+/* ── 미리보기 ─────────────────────────────────────────────── */
+async function preview(query) {
+  const res = await fetch(`${SITE}/api/admin/preview?${query}`, { headers: cookie ? { Cookie: cookie } : {} });
+  return { status: res.status, csp: res.headers.get('content-security-policy'), cache: res.headers.get('cache-control'), html: await res.text() };
+}
+const stripPreview = h => h.replace('<base href="/">', '').replace('<script src="/admin/js/preview-frame.js"></script>', '');
+
+test('미리보기: 로그인 필요, 격리 헤더, 저장되지 않음', async () => {
+  const saved = cookie;
+  cookie = '';
+  assert.equal((await preview('page=index')).status, 401);
+  assert.equal((await admin('POST', 'design-preview', { data: designA })).status, 401);
+  cookie = saved;
+  assert.equal((await admin('POST', 'design-preview', { data: designA }, { headers: { 'X-CMS': '' } })).status, 403);
+  assert.equal((await admin('POST', 'design-preview', { data: { schema: 1, theme: { css: 'x' } } })).status, 400);
+  const p = await preview('page=index');
+  assert.equal(p.status, 200);
+  assert.match(p.csp, /sandbox allow-scripts/);
+  assert.doesNotMatch(p.csp, /allow-same-origin/);
+  assert.match(p.csp, /frame-ancestors 'self'/);
+  assert.equal(p.cache, 'no-store');
+});
+
+test('미리보기는 게시본·임시 저장본·콘텐츠 버전·홈페이지에 영향 없음', async () => {
+  const before = { st: await getDesign(), ver: (await sync('GET', 'pull?since=-1')).data.ver, home: (await page('/')).html };
+  assert.equal((await admin('POST', 'design-preview', { data: designB })).status, 200);
+  assert.match((await preview('page=index')).html, /3366cc/);
+  assert.match((await preview('page=facility')).html, /3366cc/);
+  assert.match((await preview('post=kbs')).html, /3366cc/);
+  const st = await getDesign();
+  assert.deepEqual(st.draft, before.st.draft);
+  assert.deepEqual(st.published, before.st.published);
+  assert.deepEqual(st.history, before.st.history);
+  assert.equal((await sync('GET', 'pull?since=-1')).data.ver, before.ver);
+  assert.equal((await page('/')).html, before.home);
+});
+
+test('미리보기 화면은 게시 후 실제 페이지와 동일 (추가 태그 2개 제외, 모든 페이지)', async () => {
+  const design = { schema: 1, theme: { colors: { accent: '#00aa11', dark: '#0b2545' }, fonts: { heading: 'nanum-gothic' }, button: { shape: 'square', size: 'large' }, spacing: 'wide' } };
+  await admin('POST', 'design-preview', { data: design });
+  const list = [['', 'page=index'], ['greeting.html', 'page=greeting'], ['facility.html', 'page=facility'], ['register.html', 'page=register'], ['gallery.html', 'page=gallery'], ['post-kbs.html', 'post=kbs']];
+  const views = {};
+  for (const [, q] of list) views[q] = (await preview(q)).html;
+  let rev = await draftRev();
+  rev = (await admin('POST', 'design-draft', { data: design, rev })).data.rev;
+  await admin('POST', 'design-publish', { rev });
+  for (const [url, q] of list) assert.equal(stripPreview(views[q]), (await page(`/${url}`)).html, q);
+});
+
 test('디자인 기능 후에도 기존 글·갤러리·문구 데이터 유지', async () => {
   const exp = (await sync('GET', 'backup')).data;
   const src = extractAll();

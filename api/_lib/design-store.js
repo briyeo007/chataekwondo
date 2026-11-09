@@ -8,6 +8,8 @@ import { kv } from './kv.js';
 import { HttpError, loadDoc, mutate, DESIGN_DRAFT_KEY, designRevKey } from './content.js';
 import { validateDesign, emptyDesign, designEquals, mediaUrlsOf, DESIGN_CATALOG } from './design-schema.js';
 
+const PREVIEW_KEY = 'cms:design:preview';
+const PREVIEW_TTL = 2 * 3600;
 const MAX_HISTORY = 30;
 const ID_RE = /^\d{13}-[0-9a-f]{8}$/;
 export const ORIGINAL_ID = 'original';
@@ -76,6 +78,25 @@ export async function saveDraft(raw, rev) {
   const next = { rev: (cur?.rev ?? 0) + 1, data, updated_at: now() };
   await s.set(DESIGN_DRAFT_KEY, JSON.stringify(next));
   return next;
+}
+
+/** 미리보기용 디자인을 잠시 보관. 임시 저장본·게시본·콘텐츠 버전에는 영향이 없다. */
+export async function savePreview(raw) {
+  const s = await store();
+  const { doc } = await loadDoc();
+  const data = validateDesign(raw, { mediaUrls: mediaSet(doc) });
+  await s.set(PREVIEW_KEY, JSON.stringify(data), PREVIEW_TTL);
+  return { ok: true };
+}
+
+/** 미리보기에 표시할 디자인: 편집 중인 내용 → 임시 저장본 → 게시본 → 원본 */
+export async function loadPreview() {
+  const s = await store();
+  const raw = await s.get(PREVIEW_KEY);
+  if (raw) return validateDesign(JSON.parse(raw));
+  const draft = await readDraft(s);
+  if (draft) return validateDesign(draft.data);
+  return publishedData((await loadDoc()).doc);
 }
 
 export async function discardDraft(rev) {
