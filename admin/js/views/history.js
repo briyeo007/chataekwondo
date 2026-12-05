@@ -8,6 +8,7 @@ const TABLE = {
   content_blocks: { label: '페이지 문구', name: d => `${PAGE_INFO[d.page]?.label || d.page} › ${d.label}` },
   posts: { label: '도장 소식', name: d => d.title },
   gallery_items: { label: '갤러리', name: d => d.caption || d.src.split('/').pop() },
+  instructors: { label: '사범 프로필', name: d => `${d.name}${d.role ? ` (${d.role})` : ''}` },
 };
 
 function describe(rev) {

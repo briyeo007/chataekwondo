@@ -65,3 +65,44 @@ export function galleryItems(items, pane) {
 }
 
 export const GALLERY_PANES = ['all', 'france', 'broadcast', 'exam', 'daily'];
+
+/* ── 지도자 소개 › 사범 프로필 (instructor.html) ─────────────────────────
+   공개된 프로필이 없으면 빈 문자열 → 섹션 자체가 보이지 않는다. 스타일은 instructor.html 의 .staff-* */
+const lines = s => String(s || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+const nl2br = s => h(String(s || '').trim()).replace(/\r?\n/g, '<br>');
+
+export const visibleInstructors = list => (list || []).filter(i => i.is_published)
+  .sort((x, y) => (x.sort ?? 0) - (y.sort ?? 0) || String(x.created_at).localeCompare(String(y.created_at)));
+
+export function instructorsSection(list) {
+  const shown = visibleInstructors(list);
+  if (!shown.length) return '';
+  const cards = shown.map(i => {
+    const photo = i.photo_url ? safeUrl(i.photo_url) : '';
+    const career = lines(i.career);
+    const licenses = lines(i.licenses);
+    return `
+      <article class="staff-card">
+        <div class="staff-photo${photo ? '' : ' empty'}">${photo
+          ? `<img src="${a(photo)}" alt="${a(i.photo_alt || `${i.name} ${i.role || '사범'}`)}" loading="lazy">`
+          : `<span aria-hidden="true">🥋</span>`}</div>
+        <div class="staff-body">
+          ${i.role ? `<p class="staff-role">${h(i.role)}</p>` : ''}
+          <h3 class="staff-name">${h(i.name)}</h3>
+          ${i.intro ? `<p class="staff-intro">${nl2br(i.intro)}</p>` : ''}
+          ${career.length ? `<p class="staff-label">경력</p><ul class="staff-list">${career.map(c => `<li>${h(c)}</li>`).join('')}</ul>` : ''}
+          ${licenses.length ? `<p class="staff-label">자격증</p><div class="staff-chips">${licenses.map(c => `<span>${h(c)}</span>`).join('')}</div>` : ''}
+        </div>
+      </article>`;
+  }).join('');
+  return `
+<section class="staff-section">
+  <div class="container">
+    <h2 class="section-title">사범진 소개</h2>
+    <p class="section-sub">차 태권도에서 함께 지도하는 사범님들을 소개합니다.</p>
+    <div class="staff-grid">${cards}
+    </div>
+  </div>
+</section>
+`;
+}

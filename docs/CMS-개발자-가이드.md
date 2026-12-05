@@ -112,7 +112,7 @@ VS Code에서 수정 → 확인 → `vercel --prod`로 배포.
 npm run dev                    # 로컬 테스트 서버 (테스트 저장소 .cms/store 사용, 관리자 기능 전체 시험 가능)
 npm run dev -- --offline       # 저장소 없이 HTML 추출 데이터로 (디자인 작업용)
 npm run dev -- --static        # 원본 HTML 그대로
-npm test                       # 렌더링·관리자·동기화 자동 테스트 (30개)
+npm test                       # 렌더링·관리자·동기화 자동 테스트
 npm run check:render           # 현재 HTML 기준 렌더링 = 원본인지
 ```
 로컬 테스트 서버에서 관리자 계정 만들기: `npm run cms:seed -- --env .cms/dev.env` → `npm run admin -- link --env .cms/dev.env`
@@ -157,6 +157,17 @@ npm run sync:uninstall         # 자동 실행 해제
 | 허용 값·메뉴 3구성·섹션 목록 | `api/_lib/design-schema.js` | HTML·CSS·주소 입력 항목을 추가하지 말 것 |
 | 메인 섹션 위치 찾기 | `design-render.js`의 `findSections`, `admin/js/preview-frame.js` | 메인 페이지 섹션 구조를 바꾸면 둘 다 확인 |
 | 메뉴 구성 판별 | `design-schema.js`의 `MENU_VARIANTS` | 페이지의 메뉴 항목을 바꾸면 구성이 판별되지 않아 메뉴 설정이 적용되지 않음. 함께 수정 |
+
+### 사범 프로필 · 공통 문구
+| 대상 | 저장 위치 | 화면 반영 |
+|---|---|---|
+| 사범 프로필 (지도자 소개 › 사범진 소개) | `cms:doc` 의 `instructors` (관리자 › 🥋 사범 프로필) | `instructor.html` 의 `<div data-cms-list="instructors">` 를 `lists.js` 의 `instructorsSection` 이 채움. 공개된 프로필이 없으면 빈 칸 |
+| 푸터 대표자 표기 | 페이지 문구 `site.footer.director` (page `site`, `api/_lib/site.js` 의 `SITE_BLOCKS`) | 서버가 `<script src="footer.js">` 에 `data-director` 를 넣고 footer.js 가 읽음. 기본값과 같으면 원본 그대로 |
+
+- `content/instructors.json` 은 서버 → PC 한 방향 사본입니다 (`design.json` 과 같음, PC 수정은 올라가지 않음).
+- 메인 숫자 카운터는 `data-target` 이 아니라 화면 글자를 기준으로, 숫자일 때만 움직입니다.
+- `npm run cms:seed` 는 새 항목 추가에 더해, 기존 항목의 관리자 화면 이름·입력 종류·순서를 HTML 기준으로 맞춥니다 (값은 그대로, `POST /api/sync/block-meta`).
+- 브라우저 시험: `npm run test:instructors-ui` (사범 프로필·호칭·메인 숫자, PC·태블릿·모바일).
 
 임시 저장은 `cms:design:draft`, 게시 이력은 `doc.design_history`(최대 30개)에 있고, `content/design.json`은 서버에서 PC로만 내려오는 사본입니다. 배포·되돌리기·비밀키 교체는 `docs/배포-계획.md`를 참고하세요.
 

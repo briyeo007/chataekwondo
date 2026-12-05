@@ -304,7 +304,7 @@ body { padding-bottom: 56px; }
         <span onclick="this.parentElement.classList.toggle('open')">도장 소개 ▾</span>
         <div class="cha-dropdown">
           <a href="instructor.html">지도자 소개</a>
-          <a href="greeting.html">관장님 인사말</a>
+          <a href="greeting.html">대표사범 인사말</a>
           <a href="philosophy.html">교육 철학</a>
           <a href="facility.html">시설 안내</a>
         </div>
@@ -424,7 +424,7 @@ body { padding-bottom: 56px; }
   </div>
   <div class="cha-stat">
     <span class="cha-stat-icon">📺</span>
-    <div class="cha-stat-row"><span class="num" data-target="2" data-cms="index.stat4.num" data-cms-label="숫자 4 (방송 출연 횟수)">2</span><span class="num-suffix">회</span></div>
+    <div class="cha-stat-row"><span class="num" data-cms="index.stat4.num" data-cms-label="항목 4 큰 글자 (방송 출연)">다수</span></div>
     <span class="label" data-cms="index.stat4.label" data-cms-label="숫자 4 설명">방송 출연</span>
   </div>
 </section>
@@ -627,20 +627,24 @@ var themeisleGutenbergSlider = {"isRTL":""};
 <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
 <script>
 // 숫자 카운트업
+// 화면에 표시된 글자(관리자에서 저장한 값)가 숫자일 때만 0부터 그 숫자까지 올라간다.
+// "다수"처럼 숫자가 아닌 글자는 건드리지 않으며, 애니메이션이 끝나면 항상 원래 글자로 돌아간다.
 function runCounter(el) {
   if (el.dataset.counted) return;
   el.dataset.counted = '1';
-  const target = +el.dataset.target;
-  const step = Math.ceil(target / 40);
+  const text = el.textContent.trim();
+  if (!/^\d{1,6}$/.test(text)) return;
+  const target = parseInt(text, 10);
+  const step = Math.max(1, Math.ceil(target / 40));
   let cur = 0;
   el.textContent = 0;
   const timer = setInterval(() => {
     cur = Math.min(cur + step, target);
     el.textContent = cur;
-    if (cur >= target) clearInterval(timer);
+    if (cur >= target) { clearInterval(timer); el.textContent = text; }
   }, 30);
 }
-const counters = document.querySelectorAll('.cha-stat .num[data-target]');
+const counters = document.querySelectorAll('.cha-stat .num');
 const statObserver = new IntersectionObserver(entries => {
   entries.forEach(entry => {
     if (!entry.isIntersecting) return;

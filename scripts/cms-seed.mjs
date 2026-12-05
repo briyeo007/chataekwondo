@@ -1,6 +1,7 @@
 // 초기 콘텐츠 이전: 현재 HTML의 콘텐츠를 서버 저장소에 넣는다.
-// ★ 이미 있는 항목은 절대 덮어쓰지 않는다 (없는 것만 추가).
+// ★ 이미 있는 항목의 내용(value)은 절대 덮어쓰지 않는다 (없는 것만 추가).
 //   → 개발자가 HTML에 새 수정 영역(data-cms)을 추가했을 때도 이 명령으로 등록한다.
+//   이미 있는 항목은 관리자 화면에 보이는 이름·입력 종류·순서만 HTML 기준으로 맞춘다.
 //   npm run cms:seed
 import { extractAll } from './lib/extract.mjs';
 import { loadEnv, api, confirm, fail } from './lib/remote.mjs';
@@ -23,6 +24,23 @@ try {
   newPosts.forEach(p => console.log(`  + post-${p.slug}.html`));
   console.log(`갤러리:      HTML ${src.gallery.length}장 / 서버 ${Object.keys(cur.doc.gallery).length}장 → ${galleryEmpty ? `새로 추가 ${src.gallery.length}장` : '이미 이전됨, 건너뜀'}`);
   if (orphan.length) console.log(`⚠ 서버에는 있지만 HTML에 표시가 없는 항목 (화면에 쓰이지 않음): ${orphan.join(', ')}`);
+
+  // 이미 있는 항목: 이름(label)·입력 종류(type)·순서(sort)만 HTML 기준으로 (내용은 그대로)
+  const metaChanges = src.blocks.filter(b => keys.has(b.key)).flatMap(b => {
+    const c = cur.doc.blocks[b.key];
+    const d = ['label', 'type', 'sort'].filter(k => c[k] !== b[k]);
+    return d.length ? [{ b, c, d }] : [];
+  });
+  const named = metaChanges.filter(m => m.d.some(k => k !== 'sort'));
+  if (metaChanges.length) {
+    console.log(`항목 이름·종류·순서 맞춤: ${metaChanges.length}개 (내용은 바꾸지 않음)`);
+    named.forEach(({ b, c, d }) => console.log(`  ~ ${b.key}: ${d.filter(k => k !== 'sort').map(k => `${k} "${c[k]}" → "${b[k]}"`).join(', ')}`));
+    if (metaChanges.length > named.length) console.log(`  ~ 순서만 바뀜 ${metaChanges.length - named.length}개`);
+    if (await confirm('위 항목의 이름·종류·순서를 맞춥니다 (내용은 변경하지 않음).')) {
+      const r = await api('POST', 'block-meta', { blocks: metaChanges.map(m => m.b) });
+      console.log(`✓ ${r.changed.length}개 맞춤`);
+    }
+  }
 
   if (!newBlocks.length && !newPosts.length && !(galleryEmpty && src.gallery.length)) { console.log('✓ 추가할 항목 없음'); process.exit(0); }
   if (!(await confirm('위 항목을 서버에 추가합니다 (기존 데이터는 변경하지 않음).'))) process.exit(0);

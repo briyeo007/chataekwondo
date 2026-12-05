@@ -2,7 +2,7 @@
 //
 // 슬롯 표기법 (개발자가 HTML에 직접 붙임):
 //   <h1 data-cms="index.hero.title" data-cms-label="메인 큰 제목">...</h1>   → 텍스트/HTML
-//   <img data-cms="greeting.photo" data-cms-label="관장님 사진" src=...>     → 이미지
+//   <img data-cms="greeting.photo" data-cms-label="대표사범 사진" src=...>     → 이미지
 //   <ul data-cms="instructor.career1" data-cms-type="lines">...</ul>          → 줄 목록
 //   <!--cms:greeting.message|인사말 본문--> ... <!--/cms:greeting.message-->  → 여러 요소 묶음(HTML)
 //   <div data-cms-list="news">...</div>                                        → DB 목록(소식/갤러리)

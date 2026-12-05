@@ -73,6 +73,13 @@ export const db = {
   allBlocksMeta: () => call('GET', 'blocks-meta'),
   updateBlock: (key, version, patch) => call('PATCH', 'block', { key, version, patch }),
 
+  // 사범 프로필
+  listInstructors: () => call('GET', 'instructors'),
+  insertInstructor: row => call('POST', 'instructor', row),
+  updateInstructor: (id, version, patch) => call('PATCH', 'instructor', { id, version, patch }),
+  deleteInstructor: id => call('DELETE', `instructor?id=${encodeURIComponent(id)}`),
+  reorderInstructors: ids => call('POST', 'instructors-order', { ids }),
+
   // 변경 기록
   listRevisions: (limit = 150) => call('GET', `revisions?limit=${limit}`),
   restoreRevision: id => call('POST', 'restore', { id }),

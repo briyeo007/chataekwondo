@@ -9,7 +9,7 @@ export class HttpError extends Error {
   constructor(status, code, message) { super(message || code); this.status = status; this.code = code; }
 }
 
-const empty = () => ({ blocks: {}, posts: {}, gallery: {}, media: {} });
+const empty = () => ({ blocks: {}, posts: {}, gallery: {}, instructors: {}, media: {} });
 export const bodyKey = id => `cms:body:${id}`;
 const now = () => new Date().toISOString();
 
@@ -109,12 +109,23 @@ export const TABLES = {
       storage_path: str(500, { nullable: true }), deleted_at: isoOrNull,
     },
   },
+  // 지도자 소개 페이지의 사범 프로필 (대표사범 프로필은 페이지 문구로 따로 관리)
+  instructors: {
+    coll: 'instructors', pk: 'id',
+    insert: {},
+    update: {
+      name: str(60, { required: true }), role: str(100), photo_url: url({ nullable: true }), photo_alt: str(300),
+      career: str(3000), licenses: str(3000), intro: str(2000), is_published: bool, sort: int,
+    },
+  },
 };
+export const MAX_INSTRUCTORS = 20;
 
 const DEFAULTS = {
   content_blocks: { label: '', sort: 0, value: '', meta: {} },
   posts: { category: '도장소식', excerpt: '', cover_url: '', cover_alt: '', body_html: '', after_html: '', list_title: null, list_category: null, card_image_url: null, card_image_alt: null, meta_text: null, seo_title: null, is_published: true, sort: 0, deleted_at: null },
   gallery_items: { title: '', caption: '', alt: '', big: false, sort: 0, storage_path: null, deleted_at: null },
+  instructors: { role: '', photo_url: null, photo_alt: '', career: '', licenses: '', intro: '', is_published: false, sort: 0 },
 };
 
 function table(name) {
@@ -192,6 +203,46 @@ export async function deleteItem(name, key) {
     delete doc[t.coll][key];
     if (t.bodies) tx.delBody(key);
     return cur;
+  });
+  return result;
+}
+
+/** 순서 바꾸기: ids 순서대로 sort 를 0,1,2… 로 매긴다 (한 번에 저장). 목록에 없는 항목은 그대로 둔다. */
+export async function reorderItems(name, ids) {
+  const t = table(name);
+  if (!Array.isArray(ids) || ids.length > 500 || new Set(ids).size !== ids.length) throw new HttpError(400, 'invalid', '순서 형식 오류');
+  const { result } = await mutate(async doc => {
+    const coll = doc[t.coll];
+    if (ids.some(id => !coll[id])) throw new HttpError(409, 'version_conflict', '다른 곳에서 먼저 수정되었습니다.');
+    const stamp = now();
+    ids.forEach((id, i) => {
+      if (coll[id].sort === i) return;
+      coll[id] = { ...coll[id], sort: i, version: coll[id].version + 1, updated_at: stamp };
+    });
+    return ids.map(id => coll[id]);
+  });
+  return result;
+}
+
+/**
+ * 페이지 문구 항목의 이름(label)·종류(type)·순서(sort)를 HTML 기준으로 맞춘다. 값(value·meta)은 바꾸지 않는다.
+ * (예: 숫자 칸을 글자 칸으로 바꾸거나 항목 이름을 고쳤을 때 npm run cms:seed 가 호출)
+ */
+export async function refreshBlockMeta(list) {
+  if (!Array.isArray(list)) throw new HttpError(400, 'invalid', 'blocks 배열 필요');
+  const rules = TABLES.content_blocks.insert;
+  const rows = list.map(b => ({ key: rules.key(b.key, 'key'), label: rules.label(b.label, 'label'), type: rules.type(b.type, 'type'), sort: rules.sort(b.sort, 'sort') }));
+  const diff = doc => rows.flatMap(r => {
+    const cur = doc.blocks[r.key];
+    if (!cur) return [];
+    const patch = Object.fromEntries(['label', 'type', 'sort'].filter(k => cur[k] !== r[k]).map(k => [k, r[k]]));
+    return Object.keys(patch).length ? [{ key: r.key, ...patch }] : [];
+  });
+  if (!diff((await loadDoc()).doc).length) return []; // 바뀔 것이 없으면 저장하지 않음 (동기화 버전 유지)
+  const { result } = await mutate(async doc => {
+    const changed = diff(doc);
+    for (const c of changed) doc.blocks[c.key] = { ...doc.blocks[c.key], ...c };
+    return changed;
   });
   return result;
 }

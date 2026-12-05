@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadDoc, loadBodies } from './content.js';
 import { kvConfigured } from './kv.js';
+import { SITE_PAGE } from './site.js';
 
 const DOC_TTL_MS = Number(process.env.CMS_DOC_CACHE_MS ?? 5000); // 같은 서버 인스턴스에서 5초간 재사용
 let docCache = null;
@@ -29,6 +30,7 @@ async function fromStore() {
     blocks: Object.values(doc.blocks),
     posts: Object.values(doc.posts),
     gallery: Object.values(doc.gallery),
+    instructors: Object.values(doc.instructors || {}),
     design: doc.design?.data ?? null,
     async body(post) { return (await loadBodies([post.id]))[post.id]; },
   };
@@ -61,6 +63,7 @@ async function fromFiles() {
     blocks: await read('blocks.json'),
     posts,
     gallery: existsSync(join(dir, 'gallery.json')) ? await read('gallery.json') : [],
+    instructors: existsSync(join(dir, 'instructors.json')) ? await read('instructors.json').catch(() => []) : [],
     design: existsSync(join(dir, 'design.json')) ? (await read('design.json').catch(() => null))?.data ?? null : null,
     async body(p) {
       const rd = async ext => { const f = join(dir, 'posts', `${p.slug}.${ext}.html`); return existsSync(f) ? readFile(f, 'utf8') : ''; };
@@ -82,7 +85,9 @@ async function source() {
 
 /* ── 공개 함수 ─────────────────────────────────────────────── */
 
-/** 페이지 데이터: { source, blocks, posts, gallery } 또는 null */
+const siteBlocks = s => s.blocks.filter(b => b.page === SITE_PAGE);
+
+/** 페이지 데이터: { source, blocks, site, posts, gallery, instructors } 또는 null */
 export async function getPage(page) {
   const s = await source();
   if (!s) return null;
@@ -91,6 +96,8 @@ export async function getPage(page) {
     source: s.source,
     design: s.design ?? null,
     blocks: s.blocks.filter(b => b.page === page),
+    site: siteBlocks(s),
+    instructors: page === 'instructor' ? (s.instructors || []) : [],
     posts: page === 'index' || page === 'news' ? s.posts.filter(visible).sort(byDate).slice(0, page === 'index' ? 6 : 500).map(pick) : [],
     gallery: page === 'gallery'
       ? s.gallery.filter(g => !g.deleted_at).sort((a, b) => a.pane.localeCompare(b.pane) || a.sort - b.sort || String(a.created_at).localeCompare(String(b.created_at)))
@@ -105,7 +112,7 @@ export async function getPost(slug) {
   const p = s.posts.find(x => x.slug === slug);
   if (!p) return { source: s.source, status: 'none' };
   if (!visible(p)) return { source: s.source, status: 'hidden' };
-  return { source: s.source, design: s.design ?? null, status: 'ok', post: { ...p, ...(await s.body(p)) } };
+  return { source: s.source, design: s.design ?? null, site: siteBlocks(s), status: 'ok', post: { ...p, ...(await s.body(p)) } };
 }
 
 export function configured() {

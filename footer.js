@@ -56,6 +56,11 @@
      - 사업자등록번호  (현재 000-00-00000)
      - 개인정보 처리방침 링크 (현재 #)
   */
+  /* 대표자 표기: 서버가 관리자 값(모든 페이지 공통 › 푸터 대표자 표기)을 이 스크립트 태그의 data-director 로 넣어 준다 */
+  var me = document.currentScript;
+  var director = ((me && me.getAttribute('data-director')) || '대표사범 차동술')
+    .replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
+
   var html = `
     <footer class="cha-footer-unified">
       <div class="cha-footer-top">
@@ -63,7 +68,7 @@
         <div class="cha-footer-brand">
           <img src="/logo-01.png"
                alt="차 태권도" class="cha-footer-logo">
-          <p class="cha-footer-director">관장 차동술</p>
+          <p class="cha-footer-director">${director}</p>
         </div>
 
         <div class="cha-footer-info">

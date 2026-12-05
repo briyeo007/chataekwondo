@@ -706,6 +706,82 @@ test('미리보기 화면은 게시 후 실제 페이지와 동일 (추가 태�
   for (const [url, q] of list) assert.equal(stripPreview(views[q]), (await page(`/${url}`)).html, q);
 });
 
+test('사범 프로필: 추가·수정·공개·순서·삭제, 충돌 방지, 변경 기록 복구', async () => {
+  assert.equal((await admin('GET', 'instructors')).data.length, 0);
+  assert.doesNotMatch((await page('/instructor.html')).html, /<section class="staff-section">/);
+  assert.equal((await admin('POST', 'instructor', { name: '' })).status, 400); // 이름 필수
+  assert.equal((await admin('POST', 'instructor', { name: 'x', photo_url: 'javascript:alert(1)' })).status, 400);
+  const a = (await admin('POST', 'instructor', { name: '시험 사범 A', role: '블루관 사범', career: '경력 A', licenses: '4단', intro: '소개 A', is_published: true })).data;
+  const b = (await admin('POST', 'instructor', { name: '시험 사범 B', is_published: false })).data;
+  assert.deepEqual([a.sort, b.sort], [0, 1]);
+  let html = (await page('/instructor.html')).html;
+  assert.match(html, /시험 사범 A/);
+  assert.doesNotMatch(html, /시험 사범 B/); // 비공개
+  const b2 = (await admin('PATCH', 'instructor', { id: b.id, version: b.version, patch: { is_published: true } })).data;
+  assert.equal((await admin('PATCH', 'instructor', { id: b.id, version: b.version, patch: { name: '옛 버전' } })).status, 409);
+  const order = await admin('POST', 'instructors-order', { ids: [b.id, a.id] });
+  assert.equal(order.status, 200);
+  html = (await page('/instructor.html')).html;
+  assert.ok(html.indexOf('시험 사범 B') < html.indexOf('시험 사범 A'));
+  assert.equal((await admin('POST', 'instructors-order', { ids: [b.id, 'nope'] })).status, 409);
+  // 삭제 → 변경 기록으로 되돌리기
+  const cur = (await admin('GET', 'instructors')).data.find(x => x.id === a.id);
+  assert.equal((await admin('DELETE', `instructor?id=${a.id}`)).status, 200);
+  assert.doesNotMatch((await page('/instructor.html')).html, /시험 사범 A/);
+  const rev = (await admin('GET', 'revisions')).data.find(r => r.table_name === 'instructors' && r.row_key === a.id && r.op === 'delete');
+  assert.ok(rev);
+  assert.equal((await admin('POST', 'restore', { id: rev.id })).status, 200);
+  const back = (await admin('GET', 'instructors')).data.find(x => x.id === a.id);
+  assert.equal(back.name, cur.name);
+  assert.match((await page('/instructor.html')).html, /시험 사범 A/);
+  // 동기화 사본: 서버 → content/instructors.json (PC 수정은 올라가지 않고 서버 내용으로 덮어씀)
+  assert.equal(runSync().status, 0);
+  const file = join(CONTENT, 'instructors.json');
+  const copy = JSON.parse(readFileSync(file, 'utf8'));
+  assert.deepEqual(copy.map(x => x.name), ['시험 사범 B', '시험 사범 A']);
+  writeFileSync(file, JSON.stringify([{ ...copy[0], name: 'PC에서 고친 이름' }]));
+  let r = runSync();
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.doesNotMatch((await page('/instructor.html')).html, /PC에서 고친 이름/); // 서버에 올라가지 않음
+  // 서버에서 변경이 생기면 사본을 서버 내용으로 다시 씀
+  const nb = (await admin('GET', 'instructors')).data.find(x => x.id === b.id);
+  await admin('PATCH', 'instructor', { id: nb.id, version: nb.version, patch: { intro: '서버에서 수정' } });
+  r = runSync();
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')).map(x => x.name), ['시험 사범 B', '시험 사범 A']);
+  // 백업에 포함 → 삭제 후 cms:restore 로 복구
+  const dir = join(WORK, 'instructors-backup');
+  const script = name => join(ROOT, 'scripts', name);
+  assert.equal(spawnSync(process.execPath, [script('cms-backup.mjs'), '--env', ENV_FILE, '--out', dir, '--no-files'], { encoding: 'utf8' }).status, 0);
+  assert.equal(Object.keys(JSON.parse(readFileSync(join(dir, 'backup.json'), 'utf8')).doc.instructors).length, 2);
+  await admin('DELETE', `instructor?id=${b2.id}`);
+  const apply = spawnSync(process.execPath, [script('cms-restore.mjs'), dir, '--env', ENV_FILE, '--apply', '--yes'], { encoding: 'utf8' });
+  assert.equal(apply.status, 0, apply.stdout + apply.stderr);
+  assert.match(apply.stdout, /instructors: 다시 추가 1/);
+  assert.equal((await admin('GET', 'instructors')).data.length, 2);
+  // 정리 (다음 시험에 영향 없도록)
+  for (const x of (await admin('GET', 'instructors')).data) await admin('DELETE', `instructor?id=${x.id}`);
+});
+
+test('페이지 문구 이름·종류 맞춤: 내용은 그대로, 바뀔 것 없으면 저장하지 않음', async () => {
+  const before = (await sync('GET', 'pull?since=-1')).data;
+  const k = 'index.stat4.num';
+  const r = await sync('POST', 'block-meta', { blocks: [{ key: k, page: 'index', label: '바뀐 이름', type: 'number', sort: before.doc.blocks[k].sort }] });
+  assert.deepEqual(r.data.changed.map(c => c.key), [k]);
+  const mid = (await sync('GET', 'pull?since=-1')).data;
+  assert.equal(mid.doc.blocks[k].label, '바뀐 이름');
+  assert.equal(mid.doc.blocks[k].value, before.doc.blocks[k].value);
+  assert.equal(mid.doc.blocks[k].version, before.doc.blocks[k].version);
+  const src = extractAll().blocks.find(b => b.key === k);
+  await sync('POST', 'block-meta', { blocks: [src] });
+  const after = (await sync('GET', 'pull?since=-1')).data;
+  assert.equal(after.doc.blocks[k].type, 'text');
+  const none = await sync('POST', 'block-meta', { blocks: [src] });
+  assert.deepEqual(none.data.changed, []);
+  assert.equal((await sync('GET', 'pull?since=-1')).data.ver, after.ver);
+  assert.equal((await sync('POST', 'block-meta', { blocks: [{ ...src, type: 'script' }] })).status, 400);
+});
+
 test('디자인 기능 후에도 기존 글·갤러리·문구 데이터 유지', async () => {
   const exp = (await sync('GET', 'backup')).data;
   const src = extractAll();

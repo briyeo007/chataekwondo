@@ -5,7 +5,7 @@ import { send, sendError, readJson, readBody, isSecure, checkSameOrigin, query }
 import * as auth from './_lib/auth.js';
 import {
   HttpError, listItems, getItem, insertItem, updateItem, deleteItem, loadRevisions, restoreRevision,
-  addMedia, removeMedia, loadDoc,
+  addMedia, removeMedia, loadDoc, reorderItems, MAX_INSTRUCTORS,
 } from './_lib/content.js';
 import { kvConfigured } from './_lib/kv.js';
 import { putMedia, deleteMedia, mediaConfigured } from './_lib/media.js';
@@ -32,6 +32,7 @@ async function deleteMediaIfUnused(path) {
   const used = Object.values(doc.gallery).some(g => g.storage_path === path || g.src === entry.url)
     || Object.values(doc.posts).some(p => p.cover_url === entry.url || p.card_image_url === entry.url)
     || Object.values(doc.blocks).some(b => b.value === entry.url)
+    || Object.values(doc.instructors || {}).some(i => i.photo_url === entry.url)
     || (await designMediaInUse(doc)).has(entry.url);
   if (used) return;
   await deleteMedia(entry.url);
@@ -103,6 +104,18 @@ const PRIVATE = {
   'GET blocks': async req => (await listItems('content_blocks')).filter(b => b.page === query(req).get('page')).sort((a, b) => a.sort - b.sort),
   'GET blocks-meta': async () => (await listItems('content_blocks')).map(b => pick(b, ['key', 'page', 'updated_at'])),
   'PATCH block': async req => { const b = await readJson(req); return updateItem('content_blocks', b.key, b.version, b.patch); },
+
+  // 지도자 소개 › 사범 프로필
+  'GET instructors': async () => (await listItems('instructors')).sort((a, b) => a.sort - b.sort || String(a.created_at).localeCompare(String(b.created_at))),
+  'POST instructor': async req => {
+    const b = await readJson(req);
+    const list = await listItems('instructors');
+    if (list.length >= MAX_INSTRUCTORS) throw new HttpError(400, 'too_many', `사범 프로필은 ${MAX_INSTRUCTORS}명까지 등록할 수 있습니다.`);
+    return insertItem('instructors', { ...b, sort: list.reduce((m, i) => Math.max(m, i.sort + 1), 0) });
+  },
+  'PATCH instructor': async req => { const b = await readJson(req); return updateItem('instructors', b.id, b.version, b.patch); },
+  'DELETE instructor': async req => { await deleteItem('instructors', query(req).get('id')); return { ok: true }; },
+  'POST instructors-order': async req => reorderItems('instructors', (await readJson(req)).ids),
 
   // 변경 기록
   'GET revisions': async req => loadRevisions(Math.min(500, Number(query(req).get('limit')) || 150)),

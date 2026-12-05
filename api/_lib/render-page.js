@@ -7,8 +7,9 @@ import { getPage, getPost, configured } from './data.js';
 import { applySlots } from './slots.js';
 import { renderPost } from './post.js';
 import { sanitize } from './sanitize.js';
-import { newsCards, indexNewsCards, galleryItems, GALLERY_PANES } from './lists.js';
+import { newsCards, indexNewsCards, galleryItems, GALLERY_PANES, instructorsSection } from './lists.js';
 import { applyDesign } from './design-render.js';
+import { applySite } from './site.js';
 
 const ROOT = process.cwd();
 // 콘텐츠 영역이 없는 페이지도 디자인 적용을 위해 이곳을 거친다 (vercel.json routes 와 일치해야 함)
@@ -38,6 +39,7 @@ function buildLists(page, data) {
   const lists = {};
   if (page === 'news') lists.news = newsCards(data.posts || []);
   if (page === 'index') lists['index-news'] = indexNewsCards(data.posts || []);
+  if (page === 'instructor') lists.instructors = instructorsSection(data.instructors || []);
   if (page === 'gallery') {
     for (const pane of GALLERY_PANES) {
       lists[`gallery:${pane}`] = galleryItems((data.gallery || []).filter(g => g.pane === pane), pane);
@@ -60,7 +62,7 @@ async function renderPage(page, override) {
   if (!data) return result(200, tpl, CACHE_FALLBACK, 'fallback');
   const blocks = new Map((data.blocks || []).map(b => [b.key, b]));
   const out = applySlots(tpl, blocks, buildLists(page, data), sanitize);
-  return result(200, applyDesign(out, page, pick(override, data.design)), CACHE_OK, data.source || 'db');
+  return result(200, applySite(applyDesign(out, page, pick(override, data.design)), data.site), CACHE_OK, data.source || 'db');
 }
 
 async function renderPostPage(slug, override) {
@@ -84,7 +86,7 @@ async function renderPostPage(slug, override) {
     return file ? result(200, file, CACHE_OK, 'static') : result(404, NOT_FOUND, CACHE_OK, mode);
   }
   const tpl = file || (await readTemplate('api/_lib/post-template.html'));
-  return result(200, applyDesign(renderPost(tpl, found.post, sanitize), 'post', pick(override, found.design)), CACHE_OK, mode);
+  return result(200, applySite(applyDesign(renderPost(tpl, found.post, sanitize), 'post', pick(override, found.design)), found.site), CACHE_OK, mode);
 }
 
 /**

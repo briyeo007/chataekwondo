@@ -9,12 +9,14 @@ import { renderPages, renderPageEdit } from './views/pages.js';
 import { renderHistory } from './views/history.js';
 import { renderAccount } from './views/account.js';
 import { renderDesign } from './views/design.js';
+import { renderInstructors } from './views/instructors.js';
 
 const NAV = [
   { v: 'dashboard', label: '홈', icon: '🏠' },
   { v: 'posts', label: '도장 소식', icon: '📰' },
   { v: 'gallery', label: '갤러리', icon: '📸' },
   { v: 'pages', label: '페이지 문구·사진', icon: '📝' },
+  { v: 'instructors', label: '사범 프로필', icon: '🥋' },
   { v: 'design', label: '디자인 편집', icon: '🎨' },
   { v: 'history', label: '변경 기록', icon: '🕘' },
   { v: 'account', label: '계정 설정', icon: '⚙️' },
@@ -27,6 +29,7 @@ const VIEWS = {
   gallery: renderGallery,
   pages: renderPages,
   page: renderPageEdit,
+  instructors: renderInstructors,
   design: renderDesign,
   history: renderHistory,
   account: renderAccount,

@@ -11,7 +11,7 @@ const NAV_ITEMS = [
   { label: 'HOME', href: 'index.html', key: 'home' },
   {
     label: '도장 소개', key: 'about', dropdown: [
-      { label: '관장님 인사말', href: 'greeting.html', key: 'greeting' },
+      { label: '대표사범 인사말', href: 'greeting.html', key: 'greeting' },
       { label: '차 태권도의 철학 및 교육 목표', href: 'philosophy.html', key: 'philosophy' },
       { label: '도장 시설 안내', href: 'facility.html', key: 'facility' },
       { label: '오시는 길', href: 'directions.html', key: 'directions' },
@@ -81,7 +81,7 @@ const FOOTER_HTML = `
         </a>
       </div>
       <div class="footer-links">
-        <a href="greeting.html">관장님 인사말</a>
+        <a href="greeting.html">대표사범 인사말</a>
         <a href="philosophy.html">철학 및 교육 목표</a>
         <a href="facility.html">도장 시설 안내</a>
         <a href="directions.html">오시는 길</a>

@@ -118,6 +118,26 @@
     .award-icon { font-size: 24px; flex-shrink: 0; }
     .award-text { font-size: 14px; font-weight: 600; color: var(--dark); line-height: 1.4; }
 
+    /* STAFF (사범 프로필: 관리자 › 지도자 소개에서 등록, 공개된 프로필이 없으면 섹션이 보이지 않음) */
+    .staff-section { padding: 80px 24px; background: var(--light); }
+    .staff-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; max-width: 1100px; margin: 0 auto; }
+    @media (max-width: 1024px) { .staff-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; } }
+    @media (max-width: 640px) { .staff-section { padding: 64px 18px; } .staff-grid { grid-template-columns: 1fr; gap: 20px; } }
+    .staff-card { background: #fff; border-radius: 20px; overflow: hidden; box-shadow: 0 4px 24px rgba(0,0,0,.07); display: flex; flex-direction: column; min-width: 0; }
+    .staff-photo { aspect-ratio: 4/5; background: var(--dark); }
+    .staff-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .staff-photo.empty { display: flex; align-items: center; justify-content: center; font-size: 64px; }
+    .staff-body { padding: 24px 24px 28px; overflow-wrap: anywhere; }
+    .staff-role { font-size: 12px; font-weight: 800; letter-spacing: 1px; color: var(--accent); margin-bottom: 6px; }
+    .staff-name { font-size: 22px; font-weight: 900; color: var(--dark); margin: 0 0 14px; }
+    .staff-intro { font-size: 14px; color: #555; line-height: 1.8; margin-bottom: 18px; }
+    .staff-label { font-size: 12px; font-weight: 800; color: #999; letter-spacing: 1px; margin: 16px 0 8px; }
+    .staff-list { list-style: none; margin: 0; padding: 0; }
+    .staff-list li { font-size: 14px; color: #444; line-height: 1.7; padding: 3px 0; }
+    .staff-list li::before { content: '·'; color: var(--accent); font-weight: 900; margin-right: 8px; }
+    .staff-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .staff-chips span { background: var(--dark); color: #fff; padding: 5px 14px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+
     /* FOOTER */
     .cha-footer { background: var(--dark); color: rgba(255,255,255,.55); padding: 48px 24px; text-align: center; font-size: 13px; line-height: 2.2; }
     .cha-footer a { color: var(--accent); }
@@ -149,7 +169,7 @@
         <span onclick="this.parentElement.classList.toggle('open')">도장 소개 ▾</span>
         <div class="cha-dropdown">
           <a href="instructor.html" class="active">지도자 소개</a>
-          <a href="greeting.html">관장님 인사말</a>
+          <a href="greeting.html">대표사범 인사말</a>
           <a href="philosophy.html">교육 철학</a>
           <a href="facility.html">시설 안내</a>
         </div>
@@ -178,16 +198,16 @@
     <div class="profile-photo-wrap">
       <img class="profile-photo" data-cms="instructor.photo" data-cms-label="프로필 사진"
         src="/images/IMG_7844.jpg"
-        alt="차 태권도 관장님 프로필 사진">
+        alt="차 태권도 대표사범 프로필 사진">
       <div class="profile-badge" data-cms="instructor.badge" data-cms-label="사진 위 배지">🥋 국기원 공인 8단</div>
     </div>
     <div>
-      <p class="profile-name" style="margin-top:0;" data-cms="instructor.name" data-cms-label="이름">차동술 관장</p>
-      <p class="profile-title" data-cms="instructor.title" data-cms-label="직함">CHA태권도 블루관 · 레드관 총관장 / 태권도 공인 8단 / 한국체육대학교 석사</p>
+      <p class="profile-name" style="margin-top:0;" data-cms="instructor.name" data-cms-label="이름">차동술 대표사범</p>
+      <p class="profile-title" data-cms="instructor.title" data-cms-label="직함">CHA태권도 블루관 · 레드관 대표사범 / 태권도 공인 8단 / 한국체육대학교 석사</p>
 
       <div class="philosophy-quote">
         <blockquote data-cms="instructor.quote" data-cms-label="인용 문구">"태권도는 몸을 단련하는 것이 아니라,<br>사람을 만드는 것입니다."</blockquote>
-        <cite>— 차동술 대표사범</cite>
+        <cite data-cms="instructor.quote.by" data-cms-label="인용 문구 아래 이름">— 차동술 대표사범</cite>
       </div>
 
       <p class="profile-desc" data-cms="instructor.desc1" data-cms-label="소개글 1">
@@ -224,7 +244,7 @@
       <div class="career-card">
         <p class="career-card-title">현직</p>
         <ul class="career-list" data-cms-type="lines" data-cms="instructor.career.current" data-cms-label="현직 (한 줄에 하나)">
-          <li>CHA태권도 블루·레드관 총관장</li>
+          <li>CHA태권도 블루·레드관 대표사범</li>
           <li>국기원 심사평가위원</li>
           <li>한국체대 대학원 동문회 부회장</li>
           <li>대한태권도협회 심사관리 부위원장</li>
@@ -332,6 +352,9 @@
   </div>
 </section>
 
+
+<!-- STAFF: 사범 프로필 (서버가 관리자에서 공개한 프로필로 채움) -->
+<div data-cms-list="instructors"></div>
 
 <!-- CTA -->
 <section style="background:var(--dark);padding:72px 24px;text-align:center;color:#fff;">

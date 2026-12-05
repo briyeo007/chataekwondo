@@ -9,7 +9,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import { loadEnv, api, flag, positional, confirm, fail } from './lib/remote.mjs';
-import { POST_FIELDS, GALLERY_FIELDS } from './lib/content-files.mjs';
+import { POST_FIELDS, GALLERY_FIELDS, INSTRUCTOR_FIELDS } from './lib/content-files.mjs';
 
 loadEnv();
 const dir = positional()[0];
@@ -25,20 +25,22 @@ try {
     { name: 'content_blocks', coll: 'blocks', fields: ['value', 'meta'], insertFields: ['key', 'page', 'label', 'type', 'sort', 'value', 'meta'] },
     { name: 'posts', coll: 'posts', fields: [...POST_FIELDS, 'deleted_at', 'body_html', 'after_html'], insertFields: ['slug', ...POST_FIELDS, 'deleted_at', 'body_html', 'after_html'] },
     { name: 'gallery_items', coll: 'gallery', fields: [...GALLERY_FIELDS, 'deleted_at', 'storage_path'], insertFields: [...GALLERY_FIELDS, 'deleted_at', 'storage_path'] },
+    { name: 'instructors', coll: 'instructors', fields: INSTRUCTOR_FIELDS, insertFields: INSTRUCTOR_FIELDS },
   ];
   const withBody = (exp, id, item) => (exp.bodies?.[id] ? { ...item, ...exp.bodies[id] } : item);
 
   for (const t of tables) {
     let add = 0, revert = 0;
-    for (const [id, raw] of Object.entries(backup.doc[t.coll])) {
+    // 사범 프로필 기능 이전에 만든 백업에는 해당 목록이 없다 (현재 내용 유지)
+    for (const [id, raw] of Object.entries(backup.doc[t.coll] || {})) {
       const b = withBody(backup, id, raw);
-      const c = cur.doc[t.coll][id] && withBody(cur, id, cur.doc[t.coll][id]);
+      const c = cur.doc[t.coll]?.[id] && withBody(cur, id, cur.doc[t.coll][id]);
       const pick = keys => Object.fromEntries(keys.filter(k => k in b).map(k => [k, b[k]]));
       if (!c) { plan.push({ table: t.name, id, version: null, data: pick(t.insertFields), label: `${t.name} 추가 ${id}` }); add++; continue; }
       const diff = t.fields.filter(k => k in b && !same(b[k], c[k]));
       if (diff.length) { plan.push({ table: t.name, key: id, version: c.version, data: pick(diff), label: `${t.name} 되돌림 ${id}` }); revert++; }
     }
-    const extra = Object.keys(cur.doc[t.coll]).filter(id => !backup.doc[t.coll][id]).length;
+    const extra = Object.keys(cur.doc[t.coll] || {}).filter(id => !backup.doc[t.coll]?.[id]).length;
     console.log(`${t.name}: 다시 추가 ${add}, 되돌림 ${revert}, 서버에만 있음(유지) ${extra}`);
   }
 

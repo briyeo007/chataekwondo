@@ -7,11 +7,12 @@ import { go, setDirty } from '../app.js';
 
 export const PAGE_INFO = {
   index: { label: '메인 화면', url: '/', desc: '첫 화면 문구, 특징 소개, 숫자, 프로그램 소개(사진 포함)' },
-  greeting: { label: '관장님 인사말', url: '/greeting.html', desc: '인사말 본문, 관장님 사진, 약력' },
-  instructor: { label: '지도자 소개', url: '/instructor.html', desc: '프로필, 소개글, 경력, 해외 활동, 수상 경력' },
+  greeting: { label: '대표사범 인사말', url: '/greeting.html', desc: '페이지 제목, 인사말 본문, 대표사범 사진, 약력' },
+  instructor: { label: '지도자 소개', url: '/instructor.html', desc: '대표사범 프로필, 소개글, 경력, 해외 활동, 수상 경력 (사범님들은 [사범 프로필] 메뉴)' },
   philosophy: { label: '교육 철학', url: '/philosophy.html', desc: '교육 철학 본문' },
   news: { label: '도장 소식 페이지', url: '/news.html', desc: '소식 목록 위 소개 문구' },
   gallery: { label: '갤러리 페이지', url: '/gallery.html', desc: '갤러리 페이지 문구' },
+  site: { label: '모든 페이지 공통', url: '/', desc: '맨 아래(푸터) 대표자 표기' },
 };
 
 export async function renderPages(main) {

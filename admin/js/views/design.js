@@ -27,7 +27,7 @@ const DEVICES = {
   mobile: { label: '모바일', icon: '📲', w: 390, h: 844 },
 };
 const PREVIEW_PAGES = [
-  ['index', '메인 화면'], ['greeting', '관장님 인사말'], ['instructor', '지도자 소개'], ['philosophy', '교육 철학'],
+  ['index', '메인 화면'], ['greeting', '대표사범 인사말'], ['instructor', '지도자 소개'], ['philosophy', '교육 철학'],
   ['facility', '시설 안내'], ['gallery', '갤러리'], ['contact', '오시는 길'], ['news', '도장 소식'],
   ['register', '가입 안내'], ['register-adult', '성인반 신청'], ['register-kids', '유소년반 신청'],
 ];

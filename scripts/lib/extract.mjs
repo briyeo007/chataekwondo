@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { parseDoc, findAll, findFirst, hasClass, getAttr, innerRange, htmlToText } from '../../api/_lib/html.js';
 import { extractBlocks, findSlots } from '../../api/_lib/slots.js';
 import { extractPost, metaText, seoTitle } from '../../api/_lib/post.js';
+import { SITE_BLOCKS } from '../../api/_lib/site.js';
 
 export const ROOT = new URL('../../', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 export const CMS_PAGES = ['index', 'news', 'gallery', 'greeting', 'instructor', 'philosophy'];
@@ -24,7 +25,7 @@ function dotToIso(s) {
 }
 
 export function extractAllBlocks() {
-  return CMS_PAGES.flatMap(p => extractBlocks(read(`${p}.html`), p));
+  return [...CMS_PAGES.flatMap(p => extractBlocks(read(`${p}.html`), p)), ...SITE_BLOCKS.map(b => ({ ...b }))];
 }
 
 export function extractPosts() {

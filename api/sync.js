@@ -3,7 +3,7 @@
 import { createCipheriv, randomBytes, createHash } from 'node:crypto';
 import { send, sendError, readJson, readBody, requireSyncToken, query } from './_lib/http.js';
 import {
-  HttpError, exportAll, seedMissing, insertItem, updateItem, loadDoc, addMedia, TABLES,
+  HttpError, exportAll, seedMissing, insertItem, updateItem, loadDoc, addMedia, TABLES, refreshBlockMeta,
 } from './_lib/content.js';
 import * as auth from './_lib/auth.js';
 import { putMedia, listMedia, deleteMedia } from './_lib/media.js';
@@ -64,6 +64,9 @@ const ROUTES = {
 
   // 최초 이전 (없는 것만 추가)
   'POST seed': async req => seedMissing(await readJson(req, 4 * 1024 * 1024)),
+
+  // 페이지 문구 항목의 이름·종류·순서만 HTML 기준으로 맞춤 (값은 그대로)
+  'POST block-meta': async req => ({ changed: await refreshBlockMeta((await readJson(req, 1024 * 1024)).blocks) }),
 
   // 전체 백업 (변경 기록 포함)
   'GET backup': async () => exportAll({ revisions: true }),

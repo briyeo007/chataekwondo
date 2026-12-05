@@ -7,6 +7,7 @@
 //   posts/<slug>.body.html  글 본문
 //   posts/<slug>.after.html 본문 아래 영역 (블로그 링크·현장 사진)
 //   design.json             게시된 디자인 사본 (서버 → PC 한 방향, 여기서 고쳐도 서버에 올라가지 않음)
+//   instructors.json        사범 프로필 사본 (서버 → PC 한 방향, 관리자 페이지에서만 수정)
 //   media/...               관장님이 올린 사진 사본 (원본은 Supabase Storage)
 //   _충돌/                   동시에 수정되어 반영하지 못한 내 수정본
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
@@ -15,6 +16,7 @@ import { join } from 'node:path';
 export const POST_FIELDS = ['title', 'category', 'published_on', 'excerpt', 'cover_url', 'cover_alt', 'list_title', 'list_category',
   'card_image_url', 'card_image_alt', 'meta_text', 'seo_title', 'is_published', 'sort'];
 export const GALLERY_FIELDS = ['pane', 'src', 'title', 'caption', 'alt', 'big', 'sort'];
+export const INSTRUCTOR_FIELDS = ['name', 'role', 'photo_url', 'photo_alt', 'career', 'licenses', 'intro', 'is_published', 'sort'];
 
 const json = v => JSON.stringify(v, null, 2) + '\n';
 const pick = (o, keys) => Object.fromEntries(keys.map(k => [k, o[k] ?? null]));
@@ -30,10 +32,11 @@ const README = `# content/ — 관리자 페이지 콘텐츠 사본 (자동 동�
 - 삭제는 관리자 페이지의 휴지통을 사용하세요 (여기서 지워도 서버에서는 삭제되지 않고 다시 생깁니다).
 - media/ 는 사진 사본입니다 (배포에는 포함되지 않음).
 - design.json 은 게시된 디자인의 사본입니다. 디자인은 관리자 페이지에서만 바꿀 수 있고, 여기서 고치면 다음 동기화 때 서버 내용으로 되돌아갑니다.
+- instructors.json 은 지도자 소개 › 사범 프로필의 사본입니다. 관리자 페이지에서만 바꿀 수 있고, 여기서 고치면 다음 동기화 때 서버 내용으로 되돌아갑니다.
 `;
 
 /** 서버가 원본이라 PC 수정분을 지키지 않고 항상 서버 내용으로 덮어쓰는 파일 */
-export const SERVER_OWNED_FILES = new Set(['design.json']);
+export const SERVER_OWNED_FILES = new Set(['design.json', 'instructors.json']);
 
 /** 서버 내보내기 → { 상대경로: 파일내용 } */
 export function exportToFiles(exp) {
@@ -45,6 +48,11 @@ export function exportToFiles(exp) {
   files['gallery.json'] = json(Object.values(doc.gallery).filter(g => !g.deleted_at)
     .sort((a, b) => a.pane.localeCompare(b.pane) || a.sort - b.sort || String(a.created_at).localeCompare(String(b.created_at)))
     .map(g => ({ id: g.id, ...pick(g, GALLERY_FIELDS) })));
+  if (doc.instructors && Object.keys(doc.instructors).length) {
+    files['instructors.json'] = json(Object.values(doc.instructors)
+      .sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0) || String(a.created_at).localeCompare(String(b.created_at)))
+      .map(i => ({ id: i.id, ...pick(i, INSTRUCTOR_FIELDS), created_at: i.created_at })));
+  }
   if (doc.design) files['design.json'] = json({ id: doc.design.id, published_at: doc.design.published_at, data: doc.design.data });
   for (const p of Object.values(doc.posts).filter(p => !p.deleted_at)) {
     files[`posts/${p.slug}.json`] = json({ id: p.id, ...pick(p, POST_FIELDS) });
@@ -137,6 +145,7 @@ export function exportToRenderData(exp) {
     blocks: Object.values(doc.blocks),
     posts: Object.values(doc.posts).map(p => ({ ...p, ...(bodies[p.id] || {}) })),
     gallery: Object.values(doc.gallery),
+    instructors: Object.values(doc.instructors || {}),
     design: doc.design?.data ?? null,
   };
 }

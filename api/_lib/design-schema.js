@@ -45,7 +45,7 @@ export const BUTTON_TARGETS = Object.freeze([
   { href: 'register-adult.html', label: '성인반 가입 신청' },
   { href: 'register-kids.html', label: '유소년반 가입 신청' },
   { href: 'register.html', label: '가입 안내' },
-  { href: 'greeting.html', label: '관장님 인사말' },
+  { href: 'greeting.html', label: '대표사범 인사말' },
   { href: 'instructor.html', label: '지도자 소개' },
   { href: 'gallery.html', label: '갤러리' },
   { href: 'contact.html', label: '오시는 길' },
@@ -79,24 +79,24 @@ const ABOUT_LABEL = '도장 소개';
 export const MENU_VARIANTS = Object.freeze({
   main: {
     label: '기본 메뉴',
-    desc: '메인 화면, 관장님 인사말, 교육 철학, 시설 안내, 도장 소식, 가입 신청서, 대부분의 소식 글',
+    desc: '메인 화면, 대표사범 인사말, 교육 철학, 시설 안내, 도장 소식, 가입 신청서, 대부분의 소식 글',
     preview: { page: 'index', label: '메인 화면' },
     top: [link('index', 'HOME'), link('about', ABOUT_LABEL), link('gallery', '갤러리'), link('contact', '오시는 길'), link('news', '도장 소식'), link('register-adult', '가입 신청')],
-    children: [link('instructor', '지도자 소개'), link('greeting', '관장님 인사말'), link('philosophy', '교육 철학'), link('facility', '시설 안내')],
+    children: [link('instructor', '지도자 소개'), link('greeting', '대표사범 인사말'), link('philosophy', '교육 철학'), link('facility', '시설 안내')],
   },
   register: {
     label: '가입 안내 연결 메뉴',
     desc: '갤러리, 지도자 소개, 오시는 길, 가입 안내',
     preview: { page: 'gallery', label: '갤러리' },
     top: [link('index', 'HOME'), link('about', ABOUT_LABEL), link('gallery', '갤러리'), link('contact', '오시는 길'), link('news', '도장 소식'), link('register', '가입 신청')],
-    children: [link('instructor', '지도자 소개'), link('greeting', '관장님 인사말'), link('philosophy', '교육 철학'), link('facility', '시설 안내')],
+    children: [link('instructor', '지도자 소개'), link('greeting', '대표사범 인사말'), link('philosophy', '교육 철학'), link('facility', '시설 안내')],
   },
   legacy: {
     label: '이전 소식 글 메뉴',
     desc: '예전에 올린 소식 글 7개',
     preview: { posts: ['france-millau', 'water-sports', 'kbs', 'france-cagnes', '4th-degree', 'disability-class', 'poomsae-tournament'], label: '이전 소식 글 예시' },
     top: [link('index', 'HOME'), link('about', ABOUT_LABEL), link('news', '도장 소식'), link('register-adult', '가입 신청')],
-    children: [link('greeting', '관장님 인사말'), link('philosophy', '차 태권도의 철학 및 교육 목표'), link('facility', '도장 시설 안내'), link('directions', '오시는 길')],
+    children: [link('greeting', '대표사범 인사말'), link('philosophy', '차 태권도의 철학 및 교육 목표'), link('facility', '도장 시설 안내'), link('directions', '오시는 길')],
   },
 });
 

@@ -38,6 +38,19 @@ test('숫자 수정: 카운터 data-target 도 함께 변경', async () => {
   assert.match(r.body, /<span class="num" data-target="25"[^>]*>25<\/span>/);
 });
 
+test('방송 출연: 숫자가 아닌 글자("다수")는 카운터 없이 그대로, "회" 없음', async () => {
+  const r = await renderWith(d => { block(d, 'index.stat4.num').value = '다수'; }, 'page=index');
+  assert.match(r.body, /<span class="num" data-cms="index.stat4.num"[^>]*>다수<\/span><\/div>/);
+  assert.doesNotMatch(r.body, /data-target="2"/);
+  assert.doesNotMatch(r.body, /<span class="num-suffix">회<\/span>/);
+  // 카운터 스크립트는 data-target 이 아니라 화면 글자를 기준으로, 숫자일 때만 동작
+  assert.match(r.body, /const text = el\.textContent\.trim\(\);\s*if \(!\/\^\\d\{1,6\}\$\/\.test\(text\)\) return;/);
+  assert.doesNotMatch(r.body, /\+el\.dataset\.target/);
+  // 저장된 종류가 예전 값(number)이어도 HTML 기준(글자)으로 표시
+  const r2 = await renderWith(d => { const b = block(d, 'index.stat4.num'); b.type = 'number'; b.value = '여러 번'; }, 'page=index');
+  assert.match(r2.body, /data-cms="index.stat4.num"[^>]*>여러 번<\/span>/);
+});
+
 test('이미지 수정: src 와 alt', async () => {
   const r = await renderWith(d => { const b = block(d, 'greeting.photo'); b.value = 'https://x.public.blob.vercel-storage.com/pages/a.jpg'; b.meta = { alt: '새 사진 "설명"' }; }, 'page=greeting');
   assert.match(r.body, /<img data-cms="greeting.photo"[^>]*src="https:\/\/x\.public\.blob\.vercel-storage\.com\/pages\/a\.jpg" alt="새 사진 &quot;설명&quot;">/);
@@ -115,6 +128,43 @@ test('갤러리: 새 사진 추가, 삭제 사진 제외', async () => {
 test('잘못된 이미지 주소(javascript:)는 무시', async () => {
   const r = await renderWith(d => { d.gallery[0].src = 'javascript:alert(1)'; }, 'page=gallery');
   assert.doesNotMatch(r.body, /javascript:alert/);
+});
+
+test('푸터 대표자 표기: 기본값이면 원본 그대로, 바꾸면 모든 페이지·글에 반영 (특수문자 안전)', async () => {
+  const same = await renderWith(() => {}, 'page=philosophy');
+  assert.match(same.body, /<script src="footer\.js"><\/script>/);
+  for (const q of ['page=philosophy', 'page=register-adult', 'post=minami']) {
+    const r = await renderWith(d => { block(d, 'site.footer.director').value = '대표사범 "차동술" <b>'; }, q);
+    assert.match(r.body, /<script src="footer\.js" data-director="대표사범 &quot;차동술&quot; &lt;b&gt;"><\/script>/, q);
+  }
+  const empty = await renderWith(d => { block(d, 'site.footer.director').value = '  '; }, 'page=index');
+  assert.match(empty.body, /<script src="footer\.js"><\/script>/);
+});
+
+test('사범 프로필: 공개된 것만 순서대로, 없으면 칸 자체가 없음, 입력은 글자로만', async () => {
+  const none = await renderWith(() => {}, 'page=instructor');
+  assert.doesNotMatch(none.body, /<section class="staff-section">/);
+  assert.match(none.body, /<div data-cms-list="instructors"><\/div>/);
+  const hidden = await renderWith(d => { d.instructors = [{ id: 'a', name: '비공개', is_published: false, sort: 0 }]; }, 'page=instructor');
+  assert.doesNotMatch(hidden.body, /<section class="staff-section">|비공개/);
+  const r = await renderWith(d => {
+    d.instructors = [
+      { id: 'b', name: '둘째 <b>', role: '레드관 사범', intro: '첫 줄\n둘째 줄', career: '경력1\n\n경력2', licenses: '4단', photo_url: 'javascript:alert(1)', is_published: true, sort: 2 },
+      { id: 'a', name: '첫째', role: '', photo_url: '/images/a.jpg', photo_alt: '', career: '', licenses: '', intro: '', is_published: true, sort: 1 },
+      { id: 'c', name: '숨김', is_published: false, sort: 0 },
+    ];
+  }, 'page=instructor');
+  const sec = r.body.split('data-cms-list="instructors">')[1].split('<!-- CTA -->')[0];
+  assert.ok(sec.indexOf('첫째') < sec.indexOf('둘째'));
+  assert.doesNotMatch(sec, /숨김|javascript:|<b>/);
+  assert.match(sec, /둘째 &lt;b&gt;/);
+  assert.match(sec, /<p class="staff-intro">첫 줄<br>둘째 줄<\/p>/);
+  assert.equal((sec.match(/<li>/g) || []).length, 2);
+  assert.match(sec, /<img src="\/images\/a\.jpg" alt="첫째 사범"/);
+  assert.equal((sec.match(/staff-photo empty/g) || []).length, 1);
+  // 대표사범 프로필은 그대로 유지
+  assert.match(r.body, /data-cms="instructor.name"/);
+  assert.match(r.body, /<cite data-cms="instructor.quote.by"[^>]*>— 차동술 대표사범<\/cite>/);
 });
 
 test('DB 미설정 시 원본 그대로', async () => {
