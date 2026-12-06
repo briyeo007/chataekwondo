@@ -167,6 +167,79 @@ test('사범 프로필: 공개된 것만 순서대로, 없으면 칸 자체가 �
   assert.match(r.body, /<cite data-cms="instructor.quote.by"[^>]*>— 차동술 대표사범<\/cite>/);
 });
 
+test('태권도 정보: 글이 없으면 안내 문구, 공개 글만 최신순, 비공개·없는 글은 404, 입력은 안전하게', async () => {
+  const none = await renderWith(() => {}, 'page=info');
+  assert.equal(none.status, 200);
+  assert.match(none.body, /아직 등록된 태권도 정보가 없습니다/);
+  assert.match(none.body, /<a href="info\.html" class="active">태권도 정보<\/a>/);
+  const data = d => {
+    d.info = [
+      { id: 'i1', slug: '20261201-aaaa', title: '오래된 <b>안내', category: '심사 안내', published_on: '2026-11-01', excerpt: '요약', cover_url: '', cover_alt: '', body_html: '<p>본문</p><script>alert(1)</script>', is_published: true, sort: 0 },
+      { id: 'i2', slug: '20261202-bbbb', title: '최신 소식', category: '태권도 정보', published_on: '2026-12-02', excerpt: '', cover_url: '/images/a.jpg', cover_alt: '대표', body_html: '<p>최신 본문</p>', is_published: true, sort: 0 },
+      { id: 'i3', slug: '20261203-cccc', title: '숨긴 글', category: '', published_on: '2026-12-03', excerpt: '', cover_url: 'javascript:alert(1)', body_html: '', is_published: false, sort: 0 },
+    ];
+  };
+  const list = await renderWith(data, 'page=info');
+  const grid = list.body.split('data-cms-list="info">')[1].split('</section>')[0];
+  assert.ok(grid.indexOf('최신 소식') < grid.indexOf('오래된'), '최신순');
+  assert.doesNotMatch(grid, /숨긴 글|javascript:|<b>|아직 등록된/);
+  assert.match(grid, /href="info-20261201-aaaa\.html"/);
+  assert.match(grid, /오래된 &lt;b&gt;안내/);
+  assert.match(grid, /news-card-img no-img"><span aria-hidden="true">🥋<\/span>/);
+  assert.match(grid, /<img src="\/images\/a\.jpg" alt="대표"/);
+
+  const one = await renderWith(data, 'info=20261201-aaaa');
+  assert.equal(one.status, 200);
+  assert.match(one.body, /<title>오래된 &lt;b&gt;안내 – 차 태권도<\/title>/);
+  assert.match(one.body, /<div class="article-cat">심사 안내<\/div>/);
+  assert.match(one.body, /<div class="article-meta">2026년 11월 1일 · 차 태권도<\/div>/);
+  assert.match(one.body, /<p>본문<\/p>/);
+  assert.doesNotMatch(one.body, /<script>alert|class="article-hero"/); // 사진이 없으면 대표 사진 자리도 없음
+  assert.match(one.body, /<a href="info\.html" class="back-btn">/);
+  assert.match(one.body, /<a href="info\.html" style="color:var\(--accent\)">태권도 정보<\/a>/);
+  assert.equal((await renderWith(data, 'info=20261203-cccc')).status, 404);
+  assert.equal((await renderWith(data, 'info=nope')).status, 404);
+  assert.equal((await renderWith(data, 'info=..%2Fsecret')).status, 404);
+  // 도장 소식과 섞이지 않음
+  const news = await renderWith(data, 'page=news');
+  assert.doesNotMatch(news.body, /최신 본문|info-2026/);
+  // 페이지 문구로 소개 문구 수정
+  const desc = await renderWith(d => { block(d, 'info.hero.desc').value = '새 소개'; }, 'page=info');
+  assert.match(desc.body, /data-cms="info.hero.desc"[^>]*>새 소개<\/p>/);
+});
+
+test('기관 배너: 저장소에 없으면 기본 5개, 공개만 순서대로 새 탭, 모두 비공개면 영역 없음', async () => {
+  const { DEFAULT_ORGS } = await import('../api/_lib/orgs.js');
+  const { orgsSection } = await import('../api/_lib/lists.js');
+  const def = await renderWith(() => {}, 'page=index');
+  const area = html => html.split('<div data-cms-list="index-orgs">')[1].split('<div id="cha-footer-placeholder">')[0].replace(/\r\n/g, '\n');
+  // 기본 배너 = index.html 원본 = 기본 목록으로 만든 화면
+  assert.equal(area(def.body).trim(), `${orgsSection(DEFAULT_ORGS.map((o, i) => ({ ...o, sort: i })))}</div>`.trim());
+  for (const o of DEFAULT_ORGS) assert.match(area(def.body), new RegExp(`href="${o.link_url.replace(/[./]/g, '\\$&')}" target="_blank" rel="noopener noreferrer"`));
+  assert.ok(def.body.indexOf('cha-map-section') < def.body.indexOf('cha-orgs-grid'), '지도 아래 · 푸터 위');
+
+  const r = await renderWith(d => {
+    d.orgs = [
+      { id: 'b', name: '둘째 <i>', link_url: 'https://b.example.org/x?a=1&b=2', image_url: '/images/logo.jpg', image_alt: '', is_published: true, sort: 1 },
+      { id: 'a', name: '첫째', link_url: 'https://a.example.org', image_url: null, is_published: true, sort: 0 },
+      { id: 'c', name: '숨김', link_url: 'https://c.example.org', is_published: false, sort: 2 },
+      { id: 'd', name: '나쁜 주소', link_url: 'javascript:alert(1)', is_published: true, sort: 3 },
+    ];
+  }, 'page=index');
+  const sec = area(r.body);
+  assert.ok(sec.indexOf('첫째') < sec.indexOf('둘째'));
+  assert.doesNotMatch(sec, /숨김|javascript:|나쁜 주소|<i>/);
+  assert.match(sec, /href="https:\/\/b\.example\.org\/x\?a=1&amp;b=2" target="_blank" rel="noopener noreferrer"/);
+  assert.match(sec, /<img src="\/images\/logo\.jpg" alt="둘째 &lt;i&gt;"/);
+  assert.match(sec, /a\.example\.org ↗/);
+  const empty = await renderWith(d => { d.orgs = [{ id: 'c', name: '숨김', link_url: 'https://c.example.org', is_published: false }]; }, 'page=index');
+  assert.equal(area(empty.body), '</div>\n\n');
+  const zero = await renderWith(d => { d.orgs = []; }, 'page=index');
+  assert.doesNotMatch(zero.body, /class="cha-orgs"/);
+  // 다른 페이지에는 영향 없음
+  assert.doesNotMatch((await renderWith(d => { d.orgs = []; }, 'page=news')).body, /cha-orgs-grid/);
+});
+
 test('DB 미설정 시 원본 그대로', async () => {
   const saved = process.env.CMS_LOCAL_DATA;
   delete process.env.CMS_LOCAL_DATA;

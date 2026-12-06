@@ -7,7 +7,7 @@ import { extractPost, metaText, seoTitle } from '../../api/_lib/post.js';
 import { SITE_BLOCKS } from '../../api/_lib/site.js';
 
 export const ROOT = new URL('../../', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
-export const CMS_PAGES = ['index', 'news', 'gallery', 'greeting', 'instructor', 'philosophy'];
+export const CMS_PAGES = ['index', 'news', 'gallery', 'greeting', 'instructor', 'philosophy', 'info'];
 // 콘텐츠 영역 없이 디자인 적용만 거치는 페이지
 export const DESIGN_ONLY_PAGES = ['facility', 'directions', 'contact', 'register', 'register-adult', 'register-kids', 'register-blue', 'register-red', 'register-thanks'];
 

@@ -10,10 +10,14 @@ import { renderHistory } from './views/history.js';
 import { renderAccount } from './views/account.js';
 import { renderDesign } from './views/design.js';
 import { renderInstructors } from './views/instructors.js';
+import { renderInfoList, renderInfoEdit } from './views/info.js';
+import { renderOrgs } from './views/orgs.js';
 
 const NAV = [
   { v: 'dashboard', label: '홈', icon: '🏠' },
   { v: 'posts', label: '도장 소식', icon: '📰' },
+  { v: 'infos', label: '태권도 정보', icon: '📚' },
+  { v: 'orgs', label: '기관 배너', icon: '🔗' },
   { v: 'gallery', label: '갤러리', icon: '📸' },
   { v: 'pages', label: '페이지 문구·사진', icon: '📝' },
   { v: 'instructors', label: '사범 프로필', icon: '🥋' },
@@ -26,6 +30,9 @@ const VIEWS = {
   dashboard: renderDashboard,
   posts: renderPosts,
   post: renderPostEdit,
+  infos: renderInfoList,
+  info: renderInfoEdit,
+  orgs: renderOrgs,
   gallery: renderGallery,
   pages: renderPages,
   page: renderPageEdit,
@@ -65,7 +72,7 @@ async function route() {
   if (!user) { dirty = false; return renderLogin($('#app'), onSignedIn); }
   const p = new URLSearchParams(location.search);
   const v = VIEWS[p.get('v')] ? p.get('v') : 'dashboard';
-  shell(user, v === 'post' ? 'posts' : v === 'page' ? 'pages' : v);
+  shell(user, v === 'post' ? 'posts' : v === 'page' ? 'pages' : v === 'info' ? 'infos' : v);
   // 화면마다 새 요소로 교체 (이전 화면의 이벤트가 남지 않도록)
   const old = $('#main');
   const main = old.cloneNode(false);

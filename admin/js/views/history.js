@@ -9,6 +9,8 @@ const TABLE = {
   posts: { label: '도장 소식', name: d => d.title },
   gallery_items: { label: '갤러리', name: d => d.caption || d.src.split('/').pop() },
   instructors: { label: '사범 프로필', name: d => `${d.name}${d.role ? ` (${d.role})` : ''}` },
+  info_posts: { label: '태권도 정보', name: d => d.title },
+  org_links: { label: '기관 배너', name: d => d.name },
 };
 
 function describe(rev) {

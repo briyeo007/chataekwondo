@@ -22,7 +22,7 @@
 | 무엇 | 원본 | 수정 방법 |
 |---|---|---|
 | 디자인, CSS, JS, 레이아웃, 메뉴, 수정 영역 지정(`data-cms`) | **내 PC의 소스코드** | VS Code → Vercel 배포 |
-| `data-cms` 영역의 문구·사진, 도장 소식, 갤러리 | **서버 저장소 (Supabase)** | 관리자 페이지, 또는 `content/` 파일 수정(자동 업로드) |
+| `data-cms` 영역의 문구·사진, 도장 소식, 갤러리, 사범 프로필, 태권도 정보, 기관 배너 | **서버 저장소 (Supabase)** | 관리자 페이지, 또는 `content/` 파일 수정(자동 업로드) |
 | `content/` 폴더 | 서버 콘텐츠의 **사본** (자동 동기화) | 직접 고쳐도 됨 → 서버에 올라감 |
 
 > ⚠ `data-cms`가 붙은 요소 안의 글자를 **HTML 파일에서** 고쳐도 홈페이지에 반영되지 않습니다 (서버 값이 우선).
@@ -168,6 +168,23 @@ npm run sync:uninstall         # 자동 실행 해제
 - 메인 숫자 카운터는 `data-target` 이 아니라 화면 글자를 기준으로, 숫자일 때만 움직입니다.
 - `npm run cms:seed` 는 새 항목 추가에 더해, 기존 항목의 관리자 화면 이름·입력 종류·순서를 HTML 기준으로 맞춥니다 (값은 그대로, `POST /api/sync/block-meta`).
 - 브라우저 시험: `npm run test:instructors-ui` (사범 프로필·호칭·메인 숫자, PC·태블릿·모바일).
+
+### 태권도 정보 · 기관 배너 (2026-12-06)
+| 대상 | 저장 위치 (`TABLES` 이름) | 화면 반영 |
+|---|---|---|
+| 태권도 정보 글 | `cms:doc` 의 `info` (`info_posts`, 본문은 `cms:body:<id>`) · 관리자 › 📚 태권도 정보 | 목록 `info.html` 의 `<div data-cms-list="info">` 를 `lists.js` 의 `infoCards` 가 채움 (글이 없으면 안내 문구). 글 `/info-<slug>.html` → `/api/render?info=<slug>` → `api/_lib/info-template.html` 에 `renderPost` 로 제목·날짜·사진·본문만 채움. 비공개·없는 글은 404 |
+| 기관 배너 | `cms:doc` 의 `orgs` (`org_links`) · 관리자 › 🔗 기관 배너 | `index.html` 지도 섹션 아래 `<div data-cms-list="index-orgs">` 를 `orgsSection` 이 채움. 링크는 `target="_blank" rel="noopener noreferrer"`, http(s) 전체 주소만 저장 가능 |
+
+- 도장 소식(`posts`)과 완전히 별도입니다. 소식 목록·메인 "최근 도장 소식"에 섞이지 않습니다.
+- 기관 배너 기본 5개는 `api/_lib/orgs.js` 의 `DEFAULT_ORGS`. `npm run cms:seed` 가 **한 번만** 넣고 `doc.orgs_seeded` 를 남깁니다 (관장님이 지운 기관이 다시 생기지 않음).
+  넣기 전(`orgs_seeded` 없음·목록 비어 있음)과 저장소 미연결 시에는 `index.html` 에 적힌 기본 배너가 그대로 보입니다. 이 기본 배너는 `DEFAULT_ORGS` 로 만든 화면과 같아야 합니다 (`test-render.mjs` 가 확인) — 기본 목록을 바꾸면 `index.html` 도 함께 고칩니다.
+- 상단 메뉴: 모든 페이지 `#navLinks` 의 "도장 소식" 다음과 `post-template.html`·`info-template.html`·`directions.html` 메뉴에 `<a href="info.html">태권도 정보</a>`. `MENU_VARIANTS` 3구성 모두 `info` 키 추가.
+  이전에 저장한 메뉴 순서(6개)는 `withAddedMenus` 가 `info` 를 `news` 뒤에 끼워 넣어 그대로 적용됩니다.
+- 디자인 연동: 기관 배너·태권도 정보 페이지는 기존 색(#fcaf3b·#14171c·#f8f8f8)을 써서 전체 디자인 색상이 자동 적용됩니다. 기관 배너는 메인 섹션 순서 목록(`INDEX_SECTIONS`)에는 넣지 않았습니다 (이미 게시된 섹션 순서 검증이 깨지지 않도록). 숨김은 관리자 › 기관 배너의 공개 여부로 합니다.
+- 동기화 사본(서버 → PC 한 방향): `content/info/<slug>.json`·`.body.html`, `content/orgs.json`. 백업(`cms:backup`, 매일 Cron)·복구(`cms:restore`)에 포함됩니다.
+- 사진 업로드 폴더: 태권도 정보는 `posts/`, 기관 배너는 `pages/` (기존 폴더 재사용).
+- 페이지 문구: `info.hero.desc` (태권도 정보 페이지 소개 문구) — 배포 후 `npm run cms:seed` 로 추가.
+- 브라우저 시험: `npm run test:info-ui` (메뉴·글 작성·공개·삭제·되돌리기, 기관 배너 추가·순서·새 탭, PC·태블릿·모바일, 디자인 색 적용).
 
 임시 저장은 `cms:design:draft`, 게시 이력은 `doc.design_history`(최대 30개)에 있고, `content/design.json`은 서버에서 PC로만 내려오는 사본입니다. 배포·되돌리기·비밀키 교체는 `docs/배포-계획.md`를 참고하세요.
 

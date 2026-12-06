@@ -9,7 +9,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import { loadEnv, api, flag, positional, confirm, fail } from './lib/remote.mjs';
-import { POST_FIELDS, GALLERY_FIELDS, INSTRUCTOR_FIELDS } from './lib/content-files.mjs';
+import { POST_FIELDS, GALLERY_FIELDS, INSTRUCTOR_FIELDS, INFO_FIELDS, ORG_FIELDS } from './lib/content-files.mjs';
 
 loadEnv();
 const dir = positional()[0];
@@ -26,6 +26,8 @@ try {
     { name: 'posts', coll: 'posts', fields: [...POST_FIELDS, 'deleted_at', 'body_html', 'after_html'], insertFields: ['slug', ...POST_FIELDS, 'deleted_at', 'body_html', 'after_html'] },
     { name: 'gallery_items', coll: 'gallery', fields: [...GALLERY_FIELDS, 'deleted_at', 'storage_path'], insertFields: [...GALLERY_FIELDS, 'deleted_at', 'storage_path'] },
     { name: 'instructors', coll: 'instructors', fields: INSTRUCTOR_FIELDS, insertFields: INSTRUCTOR_FIELDS },
+    { name: 'info_posts', coll: 'info', fields: [...INFO_FIELDS, 'body_html'], insertFields: ['slug', ...INFO_FIELDS, 'body_html'] },
+    { name: 'org_links', coll: 'orgs', fields: ORG_FIELDS, insertFields: ORG_FIELDS },
   ];
   const withBody = (exp, id, item) => (exp.bodies?.[id] ? { ...item, ...exp.bodies[id] } : item);
 

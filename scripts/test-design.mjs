@@ -37,9 +37,9 @@ const queries = () => [
 
 /* ── 변경이 없으면 원본 그대로 ─────────────────────────────────── */
 
-test('디자인이 없을 때와 빈 디자인일 때 30개 파일의 출력이 한 글자도 같다', async () => {
+test('디자인이 없을 때와 빈 디자인일 때 31개 파일의 출력이 한 글자도 같다', async () => {
   const qs = queries();
-  assert.equal(qs.length, 30);
+  assert.equal(qs.length, 31);
   for (const q of qs) {
     const none = await renderWith(undefined, q);
     const empty = await renderWith(emptyDesign(), q);
@@ -261,7 +261,7 @@ test('메인 전용 섹션 설정은 다른 페이지에 영향 없음', async (
 /* ── 메뉴: 페이지별 구성·주소 유지 ─────────────────────────────── */
 
 const navOf = html => html.match(/id="navLinks"[\s\S]*?<\/button>/)?.[0];
-const expectVariant = { 'contact.html': 'register', 'gallery.html': 'register', 'instructor.html': 'register', 'register.html': 'register', 'post-kbs.html': 'legacy', 'post-water-sports.html': 'legacy', 'index.html': 'main', 'post-minami.html': 'main' };
+const expectVariant = { 'contact.html': 'register', 'gallery.html': 'register', 'instructor.html': 'register', 'register.html': 'register', 'post-kbs.html': 'legacy', 'post-water-sports.html': 'legacy', 'index.html': 'main', 'post-minami.html': 'main', 'info.html': 'main' };
 
 test('모든 페이지의 메뉴가 알려진 3가지 구성 중 하나로 판별됨', () => {
   let seen = 0;
@@ -279,7 +279,7 @@ test('모든 페이지의 메뉴가 알려진 3가지 구성 중 하나로 판�
     const after = [...navOf(applyDesign(html, 'x', D({ menu: { [hits[0]]: { items: { news: { label: '판별용' } } } } }))).matchAll(/href="([^"]+)"/g)].map(m => m[1]);
     assert.deepEqual(after, before, f); // 주소 변경 없음
   }
-  assert.equal(seen, 27);
+  assert.equal(seen, 28); // 태권도 정보 목록(info.html) 포함
 });
 
 test('메뉴: 설정한 구성만 바뀌고 다른 구성 페이지는 그대로', () => {
@@ -336,7 +336,7 @@ test('메뉴: 이름·순서·숨김을 함께 바꿔도 모든 페이지의 연
       assert.deepEqual(hrefs(navOf(out)), left, `${name} ${f}`);
       assert.doesNotMatch(navOf(out), /href="[^"]*새이름/);
     }
-    assert.equal(changed, { main: 16, register: 4, legacy: 7 }[name], name);
+    assert.equal(changed, { main: 17, register: 4, legacy: 7 }[name], name);
   }
 });
 

@@ -61,7 +61,7 @@ try {
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, 'backup.json'), JSON.stringify(data, null, 1));
   const d = data.doc;
-  console.log(`✓ 콘텐츠: 문구 ${Object.keys(d.blocks).length}, 글 ${Object.keys(d.posts).length}, 갤러리 ${Object.keys(d.gallery).length}, 변경 기록 ${data.revisions.length} (버전 ${data.ver})`);
+  console.log(`✓ 콘텐츠: 문구 ${Object.keys(d.blocks).length}, 글 ${Object.keys(d.posts).length}, 갤러리 ${Object.keys(d.gallery).length}, 태권도 정보 ${Object.keys(d.info || {}).length}, 기관 배너 ${Object.keys(d.orgs || {}).length}, 변경 기록 ${data.revisions.length} (버전 ${data.ver})`);
   if (!flag('no-files')) await saveMedia(out, d.media);
   console.log(`\n백업 위치: ${out}`);
 } catch (e) { fail(e); }

@@ -31,6 +31,9 @@ async function fromStore() {
     posts: Object.values(doc.posts),
     gallery: Object.values(doc.gallery),
     instructors: Object.values(doc.instructors || {}),
+    info: Object.values(doc.info || {}),
+    // 기관 배너를 한 번도 넣은 적 없으면 null → 페이지에 적힌 기본 배너를 그대로 표시
+    orgs: doc.orgs_seeded || Object.keys(doc.orgs || {}).length ? Object.values(doc.orgs || {}) : null,
     design: doc.design?.data ?? null,
     async body(post) { return (await loadBodies([post.id]))[post.id]; },
   };
@@ -50,23 +53,27 @@ async function fromFiles() {
   const dir = contentDir();
   if (!existsSync(join(dir, 'blocks.json'))) return null;
   const read = async f => JSON.parse(await readFile(join(dir, f), 'utf8'));
-  const posts = [];
-  if (existsSync(join(dir, 'posts'))) {
-    for (const f of (await readdir(join(dir, 'posts'))).filter(f => f.endsWith('.json'))) {
-      const slug = f.replace(/\.json$/, '');
-      const p = await read(join('posts', f));
-      posts.push({ ...p, slug });
+  const readPosts = async folder => {
+    const out = [];
+    if (!existsSync(join(dir, folder))) return out;
+    for (const f of (await readdir(join(dir, folder))).filter(f => f.endsWith('.json'))) {
+      const p = await read(join(folder, f)).catch(() => null);
+      if (p) out.push({ ...p, slug: f.replace(/\.json$/, ''), _folder: folder });
     }
-  }
+    return out;
+  };
+  const posts = await readPosts('posts');
   filesCache = {
     source: 'content-files',
     blocks: await read('blocks.json'),
     posts,
     gallery: existsSync(join(dir, 'gallery.json')) ? await read('gallery.json') : [],
     instructors: existsSync(join(dir, 'instructors.json')) ? await read('instructors.json').catch(() => []) : [],
+    info: await readPosts('info'),
+    orgs: existsSync(join(dir, 'orgs.json')) ? await read('orgs.json').catch(() => null) : null,
     design: existsSync(join(dir, 'design.json')) ? (await read('design.json').catch(() => null))?.data ?? null : null,
     async body(p) {
-      const rd = async ext => { const f = join(dir, 'posts', `${p.slug}.${ext}.html`); return existsSync(f) ? readFile(f, 'utf8') : ''; };
+      const rd = async ext => { const f = join(dir, p._folder || 'posts', `${p.slug}.${ext}.html`); return existsSync(f) ? readFile(f, 'utf8') : ''; };
       return { body_html: await rd('body'), after_html: await rd('after') };
     },
   };
@@ -98,6 +105,8 @@ export async function getPage(page) {
     blocks: s.blocks.filter(b => b.page === page),
     site: siteBlocks(s),
     instructors: page === 'instructor' ? (s.instructors || []) : [],
+    info: page === 'info' ? (s.info || []).filter(visible).sort(byDate).slice(0, 500).map(pick) : [],
+    orgs: page === 'index' ? (s.orgs ?? null) : null,
     posts: page === 'index' || page === 'news' ? s.posts.filter(visible).sort(byDate).slice(0, page === 'index' ? 6 : 500).map(pick) : [],
     gallery: page === 'gallery'
       ? s.gallery.filter(g => !g.deleted_at).sort((a, b) => a.pane.localeCompare(b.pane) || a.sort - b.sort || String(a.created_at).localeCompare(String(b.created_at)))
@@ -110,6 +119,16 @@ export async function getPost(slug) {
   const s = await source();
   if (!s) return null;
   const p = s.posts.find(x => x.slug === slug);
+  if (!p) return { source: s.source, status: 'none' };
+  if (!visible(p)) return { source: s.source, status: 'hidden' };
+  return { source: s.source, design: s.design ?? null, site: siteBlocks(s), status: 'ok', post: { ...p, ...(await s.body(p)) } };
+}
+
+/** 태권도 정보 글: { source, status: 'ok'|'hidden'|'none', post? } 또는 null */
+export async function getInfo(slug) {
+  const s = await source();
+  if (!s) return null;
+  const p = (s.info || []).find(x => x.slug === slug);
   if (!p) return { source: s.source, status: 'none' };
   if (!visible(p)) return { source: s.source, status: 'hidden' };
   return { source: s.source, design: s.design ?? null, site: siteBlocks(s), status: 'ok', post: { ...p, ...(await s.body(p)) } };

@@ -11,6 +11,7 @@ export const PAGE_INFO = {
   instructor: { label: '지도자 소개', url: '/instructor.html', desc: '대표사범 프로필, 소개글, 경력, 해외 활동, 수상 경력 (사범님들은 [사범 프로필] 메뉴)' },
   philosophy: { label: '교육 철학', url: '/philosophy.html', desc: '교육 철학 본문' },
   news: { label: '도장 소식 페이지', url: '/news.html', desc: '소식 목록 위 소개 문구' },
+  info: { label: '태권도 정보 페이지', url: '/info.html', desc: '태권도 정보 목록 위 소개 문구 (글은 [태권도 정보] 메뉴)' },
   gallery: { label: '갤러리 페이지', url: '/gallery.html', desc: '갤러리 페이지 문구' },
   site: { label: '모든 페이지 공통', url: '/', desc: '맨 아래(푸터) 대표자 표기' },
 };

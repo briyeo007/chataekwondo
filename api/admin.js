@@ -5,7 +5,7 @@ import { send, sendError, readJson, readBody, isSecure, checkSameOrigin, query }
 import * as auth from './_lib/auth.js';
 import {
   HttpError, listItems, getItem, insertItem, updateItem, deleteItem, loadRevisions, restoreRevision,
-  addMedia, removeMedia, loadDoc, reorderItems, MAX_INSTRUCTORS,
+  addMedia, removeMedia, loadDoc, reorderItems, MAX_INSTRUCTORS, MAX_ORGS,
 } from './_lib/content.js';
 import { kvConfigured } from './_lib/kv.js';
 import { putMedia, deleteMedia, mediaConfigured } from './_lib/media.js';
@@ -15,6 +15,7 @@ import { renderRoute, toPreviewHtml } from './_lib/render-page.js';
 const MAX_UPLOAD = 4.4 * 1024 * 1024; // Vercel 함수 요청 한도(4.5MB) 이내
 const UPLOAD_FOLDERS = new Set(['gallery', 'posts', 'pages']);
 const POST_LIST_FIELDS = ['id', 'slug', 'title', 'category', 'published_on', 'is_published', 'deleted_at', 'created_at', 'updated_at', 'cover_url', 'list_title', 'version', 'sort'];
+const INFO_LIST_FIELDS = ['id', 'slug', 'title', 'category', 'published_on', 'is_published', 'created_at', 'updated_at', 'cover_url', 'version', 'sort'];
 const pick = (o, keys) => Object.fromEntries(keys.map(k => [k, o[k]]));
 const byDate = (a, b) => (b.published_on || '').localeCompare(a.published_on || '') || (a.sort ?? 0) - (b.sort ?? 0);
 
@@ -33,6 +34,8 @@ async function deleteMediaIfUnused(path) {
     || Object.values(doc.posts).some(p => p.cover_url === entry.url || p.card_image_url === entry.url)
     || Object.values(doc.blocks).some(b => b.value === entry.url)
     || Object.values(doc.instructors || {}).some(i => i.photo_url === entry.url)
+    || Object.values(doc.info || {}).some(p => p.cover_url === entry.url)
+    || Object.values(doc.orgs || {}).some(o => o.image_url === entry.url)
     || (await designMediaInUse(doc)).has(entry.url);
   if (used) return;
   await deleteMedia(entry.url);
@@ -117,6 +120,28 @@ const PRIVATE = {
   'DELETE instructor': async req => { await deleteItem('instructors', query(req).get('id')); return { ok: true }; },
   'POST instructors-order': async req => reorderItems('instructors', (await readJson(req)).ids),
 
+  // 태권도 정보 (도장 소식과 별도)
+  'GET infos': async () => (await listItems('info_posts')).sort(byDate).map(p => pick(p, INFO_LIST_FIELDS)),
+  'GET info': async req => getItem('info_posts', query(req).get('id')),
+  'POST info': async req => {
+    const b = await readJson(req);
+    return insertItem('info_posts', { ...b, slug: newSlug() });
+  },
+  'PATCH info': async req => { const b = await readJson(req); return updateItem('info_posts', b.id, b.version, b.patch); },
+  'DELETE info': async req => { await deleteItem('info_posts', query(req).get('id')); return { ok: true }; },
+
+  // 메인 페이지 › 태권도 관련 기관 배너
+  'GET orgs': async () => (await listItems('org_links')).sort((a, b) => a.sort - b.sort || String(a.created_at).localeCompare(String(b.created_at))),
+  'POST org': async req => {
+    const b = await readJson(req);
+    const list = await listItems('org_links');
+    if (list.length >= MAX_ORGS) throw new HttpError(400, 'too_many', `기관 배너는 ${MAX_ORGS}개까지 등록할 수 있습니다.`);
+    return insertItem('org_links', { ...b, sort: list.reduce((m, o) => Math.max(m, o.sort + 1), 0) });
+  },
+  'PATCH org': async req => { const b = await readJson(req); return updateItem('org_links', b.id, b.version, b.patch); },
+  'DELETE org': async req => { await deleteItem('org_links', query(req).get('id')); return { ok: true }; },
+  'POST orgs-order': async req => reorderItems('org_links', (await readJson(req)).ids),
+
   // 변경 기록
   'GET revisions': async req => loadRevisions(Math.min(500, Number(query(req).get('limit')) || 150)),
   'POST restore': async req => restoreRevision((await readJson(req)).id),
@@ -133,7 +158,8 @@ const PRIVATE = {
   'GET preview': async (req, a, res) => {
     const q = query(req);
     const post = q.get('post');
-    const r = await renderRoute(post ? { post } : { page: q.get('page') || 'index' }, { design: await loadPreview() });
+    const info = q.get('info');
+    const r = await renderRoute(post ? { post } : info ? { info } : { page: q.get('page') || 'index' }, { design: await loadPreview() });
     res.statusCode = r.status;
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store');

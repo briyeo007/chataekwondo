@@ -50,6 +50,7 @@ export const BUTTON_TARGETS = Object.freeze([
   { href: 'gallery.html', label: '갤러리' },
   { href: 'contact.html', label: '오시는 길' },
   { href: 'news.html', label: '도장 소식' },
+  { href: 'info.html', label: '태권도 정보' },
   { href: 'tel:01031809209', label: '블루관 전화' },
   { href: 'tel:01049529397', label: '레드관 전화' },
 ]);
@@ -81,21 +82,21 @@ export const MENU_VARIANTS = Object.freeze({
     label: '기본 메뉴',
     desc: '메인 화면, 대표사범 인사말, 교육 철학, 시설 안내, 도장 소식, 가입 신청서, 대부분의 소식 글',
     preview: { page: 'index', label: '메인 화면' },
-    top: [link('index', 'HOME'), link('about', ABOUT_LABEL), link('gallery', '갤러리'), link('contact', '오시는 길'), link('news', '도장 소식'), link('register-adult', '가입 신청')],
+    top: [link('index', 'HOME'), link('about', ABOUT_LABEL), link('gallery', '갤러리'), link('contact', '오시는 길'), link('news', '도장 소식'), link('info', '태권도 정보'), link('register-adult', '가입 신청')],
     children: [link('instructor', '지도자 소개'), link('greeting', '대표사범 인사말'), link('philosophy', '교육 철학'), link('facility', '시설 안내')],
   },
   register: {
     label: '가입 안내 연결 메뉴',
     desc: '갤러리, 지도자 소개, 오시는 길, 가입 안내',
     preview: { page: 'gallery', label: '갤러리' },
-    top: [link('index', 'HOME'), link('about', ABOUT_LABEL), link('gallery', '갤러리'), link('contact', '오시는 길'), link('news', '도장 소식'), link('register', '가입 신청')],
+    top: [link('index', 'HOME'), link('about', ABOUT_LABEL), link('gallery', '갤러리'), link('contact', '오시는 길'), link('news', '도장 소식'), link('info', '태권도 정보'), link('register', '가입 신청')],
     children: [link('instructor', '지도자 소개'), link('greeting', '대표사범 인사말'), link('philosophy', '교육 철학'), link('facility', '시설 안내')],
   },
   legacy: {
     label: '이전 소식 글 메뉴',
     desc: '예전에 올린 소식 글 7개',
     preview: { posts: ['france-millau', 'water-sports', 'kbs', 'france-cagnes', '4th-degree', 'disability-class', 'poomsae-tournament'], label: '이전 소식 글 예시' },
-    top: [link('index', 'HOME'), link('about', ABOUT_LABEL), link('news', '도장 소식'), link('register-adult', '가입 신청')],
+    top: [link('index', 'HOME'), link('about', ABOUT_LABEL), link('news', '도장 소식'), link('info', '태권도 정보'), link('register-adult', '가입 신청')],
     children: [link('greeting', '대표사범 인사말'), link('philosophy', '차 태권도의 철학 및 교육 목표'), link('facility', '도장 시설 안내'), link('directions', '오시는 길')],
   },
 });
@@ -294,13 +295,26 @@ function sections(raw, mediaUrls) {
   return Object.keys(out).length ? { index: out } : null;
 }
 
+/** 나중에 추가된 상단 메뉴. 그 전에 저장한 순서에는 없으므로 기본 위치(앞 메뉴 바로 뒤)에 끼워 넣는다. */
+const ADDED_MENUS = Object.freeze([{ key: 'info', after: 'news' }]);
+function withAddedMenus(order, topKeys) {
+  if (!Array.isArray(order)) return order;
+  let out = order;
+  for (const m of ADDED_MENUS) {
+    if (!topKeys.includes(m.key) || out.includes(m.key) || out.length !== topKeys.length - 1) continue;
+    const at = out.indexOf(m.after);
+    out = at < 0 ? [...out, m.key] : [...out.slice(0, at + 1), m.key, ...out.slice(at + 1)];
+  }
+  return out;
+}
+
 function menuVariant(raw, name, def) {
   const where = `메뉴 ${def.label}`;
   known(raw, ['order', 'children', 'items'], where);
   const out = {};
   const topKeys = def.top.map(x => x.key);
   const childKeys = def.children.map(x => x.key);
-  if (raw.order !== undefined) { const o = permutation(raw.order, topKeys, where); if (o) out.order = o; }
+  if (raw.order !== undefined) { const o = permutation(withAddedMenus(raw.order, topKeys), topKeys, where); if (o) out.order = o; }
   if (raw.children !== undefined) { const o = permutation(raw.children, childKeys, `${where} 하위 메뉴`); if (o) out.children = o; }
   if (raw.items !== undefined) {
     const all = [...def.top, ...def.children];

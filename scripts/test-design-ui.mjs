@@ -454,14 +454,14 @@ async function dragMenu(selector, fromIndex, toIndex) {
 test('메뉴: 탭을 열면 3가지 구성이 그대로 표시되고 주소는 수정 불가', async () => {
   await openMenus();
   assert.equal(await page.locator('[data-variant]').count(), 3);
-  assert.deepEqual(await topIds(), ['index', 'about', 'gallery', 'contact', 'news', 'register-adult']);
+  assert.deepEqual(await topIds(), ['index', 'about', 'gallery', 'contact', 'news', 'info', 'register-adult']);
   assert.deepEqual(await childIds(), ['instructor', 'greeting', 'philosophy', 'facility']);
   assert.equal(await page.locator('[data-menu] input:not([data-label])').count(), 0);
   assert.equal(await page.locator('[data-menu] textarea').count(), 0);
   assert.match(await page.locator('.menu-row[data-id="gallery"] .menu-link').first().textContent(), /gallery\.html/);
   await page.locator('[data-variant="legacy"]').click();
   await waitPreview(() => /directions\.html/.test(document.getElementById('navLinks').innerHTML));
-  assert.deepEqual(await topIds(), ['index', 'about', 'news', 'register-adult']);
+  assert.deepEqual(await topIds(), ['index', 'about', 'news', 'info', 'register-adult']);
   await page.locator('[data-variant="register"]').click();
   await waitPreview(() => /href="register\.html"/.test(document.getElementById('navLinks').innerHTML));
   await page.locator('[data-variant="main"]').click();
@@ -475,12 +475,12 @@ test('메뉴: 이름·표시·드래그·위아래 버튼 → 미리보기 반�
   await page.locator('.menu-row[data-id="news"] [data-up]').first().click();
   await dragMenu('[data-list="top"] > .menu-row', 0, 1);
   await dragMenu('[data-list="children"] > .menu-row', 0, 1);
-  assert.deepEqual(await topIds(), ['about', 'index', 'gallery', 'news', 'contact', 'register-adult']);
+  assert.deepEqual(await topIds(), ['about', 'index', 'gallery', 'news', 'contact', 'info', 'register-adult']);
   assert.deepEqual(await childIds(), ['greeting', 'instructor', 'philosophy', 'facility']);
   await waitPreview(() => /사진첩/.test(document.getElementById('navLinks').textContent));
   await settle();
   const labels = await previewFrame().evaluate(navLabels);
-  assert.deepEqual(labels, ['도장 소개 ▾', 'HOME', '사진첩', '도장 소식', '가입 신청']);
+  assert.deepEqual(labels, ['도장 소개 ▾', 'HOME', '사진첩', '도장 소식', '태권도 정보', '가입 신청']);
   const h = await home();
   assert.doesNotMatch(liveNav(h), /사진첩/);
   assert.match(liveNav(h), /contact\.html/);
@@ -505,10 +505,10 @@ test('메뉴: 구성별로 따로 저장되고, 임시 저장·새로 열기 후
   await page.locator('[data-save]').click();
   await page.waitForFunction(() => /아직 게시 전/.test(document.querySelector('[data-status]').textContent));
   await openMenus();
-  assert.deepEqual(await topIds(), ['about', 'index', 'gallery', 'news', 'contact', 'register-adult']);
+  assert.deepEqual(await topIds(), ['about', 'index', 'gallery', 'news', 'contact', 'info', 'register-adult']);
   assert.equal(await page.locator('.menu-row[data-id="gallery"] [data-label]').first().inputValue(), '사진첩');
   await page.locator('[data-variant="register"]').click();
-  assert.deepEqual(await topIds(), ['index', 'about', 'gallery', 'contact', 'news', 'register']);
+  assert.deepEqual(await topIds(), ['index', 'about', 'gallery', 'contact', 'news', 'info', 'register']);
   assert.equal(await page.locator('.menu-row[data-id="gallery"] [data-label]').first().inputValue(), '갤러리');
   await page.locator('[data-variant="legacy"]').click();
   assert.equal(await page.locator('.menu-row[data-id="news"] [data-label]').first().inputValue(), '옛 소식');
@@ -562,7 +562,7 @@ test('메뉴: 변경 취소, 이 구성만 원래대로, 이전 디자인 복구
   await page.locator('[data-reset-variant]').click();
   await clickConfirm('되돌리기');
   await page.waitForSelector('[data-reset-variant]:disabled');
-  assert.deepEqual(await topIds(), ['index', 'about', 'gallery', 'contact', 'news', 'register-adult']);
+  assert.deepEqual(await topIds(), ['index', 'about', 'gallery', 'contact', 'news', 'info', 'register-adult']);
   await page.locator('[data-variant="legacy"]').click();
   assert.equal(await page.locator('.menu-row[data-id="news"] [data-label]').first().inputValue(), '옛 소식');
   await publish();

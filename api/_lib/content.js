@@ -9,7 +9,7 @@ export class HttpError extends Error {
   constructor(status, code, message) { super(message || code); this.status = status; this.code = code; }
 }
 
-const empty = () => ({ blocks: {}, posts: {}, gallery: {}, instructors: {}, media: {} });
+const empty = () => ({ blocks: {}, posts: {}, gallery: {}, instructors: {}, info: {}, orgs: {}, media: {} });
 export const bodyKey = id => `cms:body:${id}`;
 const now = () => new Date().toISOString();
 
@@ -70,6 +70,13 @@ const url = ({ nullable = false, required = false } = {}) => (v, name) => {
   if (s && !(/^https?:\/\//i.test(s) || (s.startsWith('/') && !s.startsWith('//')))) throw new HttpError(400, 'invalid', `${name} 주소 형식 오류`);
   return s;
 };
+const webUrl = (v, name) => {
+  const s = str(1000, { required: true })(v, name);
+  let u;
+  try { u = new URL(s); } catch { throw new HttpError(400, 'invalid', `${name} 주소 형식 오류 (https:// 로 시작하는 전체 주소)`); }
+  if (!['http:', 'https:'].includes(u.protocol) || !u.hostname.includes('.')) throw new HttpError(400, 'invalid', `${name} 주소 형식 오류 (https:// 로 시작하는 전체 주소)`);
+  return s;
+};
 const bool = v => !!v;
 const int = (v, name) => { const n = Number(v ?? 0); if (!Number.isInteger(n) || Math.abs(n) > 1e9) throw new HttpError(400, 'invalid', `${name} 형식 오류`); return n; };
 const date = (v, name) => { if (!/^\d{4}-\d{2}-\d{2}$/.test(String(v || ''))) throw new HttpError(400, 'invalid', `${name} 날짜 형식 오류`); return v; };
@@ -118,14 +125,35 @@ export const TABLES = {
       career: str(3000), licenses: str(3000), intro: str(2000), is_published: bool, sort: int,
     },
   },
+  // 태권도 정보 (도장 소식과 별도 게시판). 주소: /info-<slug>.html
+  info_posts: {
+    coll: 'info', pk: 'id', bodies: true,
+    insert: { slug },
+    update: {
+      title: str(300, { required: true }), category: str(60), published_on: date, excerpt: str(1000),
+      cover_url: url(), cover_alt: str(300), body_html: str(300000), is_published: bool, sort: int,
+    },
+  },
+  // 메인 페이지 아래 "태권도 관련 기관" 배너. 링크는 외부 사이트(새 탭)라 http(s) 주소만 허용
+  org_links: {
+    coll: 'orgs', pk: 'id',
+    insert: {},
+    update: {
+      name: str(60, { required: true }), link_url: webUrl, image_url: url({ nullable: true }), image_alt: str(300),
+      is_published: bool, sort: int,
+    },
+  },
 };
 export const MAX_INSTRUCTORS = 20;
+export const MAX_ORGS = 30;
 
 const DEFAULTS = {
   content_blocks: { label: '', sort: 0, value: '', meta: {} },
   posts: { category: '도장소식', excerpt: '', cover_url: '', cover_alt: '', body_html: '', after_html: '', list_title: null, list_category: null, card_image_url: null, card_image_alt: null, meta_text: null, seo_title: null, is_published: true, sort: 0, deleted_at: null },
   gallery_items: { title: '', caption: '', alt: '', big: false, sort: 0, storage_path: null, deleted_at: null },
   instructors: { role: '', photo_url: null, photo_alt: '', career: '', licenses: '', intro: '', is_published: false, sort: 0 },
+  info_posts: { category: '태권도 정보', excerpt: '', cover_url: '', cover_alt: '', body_html: '', is_published: false, sort: 0 },
+  org_links: { image_url: null, image_alt: '', is_published: true, sort: 0 },
 };
 
 function table(name) {
@@ -160,7 +188,7 @@ export async function insertItem(name, data, { id, actor = 'admin' } = {}) {
     const coll = doc[t.coll];
     const key = t.pk === 'key' ? values.key : id || randomUUID();
     if (coll[key]) throw new HttpError(409, 'exists', '이미 있는 항목입니다.');
-    if (name === 'posts' && Object.values(coll).some(p => p.slug === values.slug)) throw new HttpError(409, 'exists', '같은 주소의 글이 이미 있습니다.');
+    if ((name === 'posts' || name === 'info_posts') && Object.values(coll).some(p => p.slug === values.slug)) throw new HttpError(409, 'exists', '같은 주소의 글이 이미 있습니다.');
     const stamp = now();
     const item = { ...values, [t.pk]: key, version: 1, created_at: data.created_at || stamp, updated_at: stamp, updated_by: actor };
     const { rest, bodies } = t.bodies ? splitBodies(item) : { rest: item, bodies: null };
@@ -301,7 +329,7 @@ async function exportDesignStore(doc) {
 /* ── 전체 내보내기 (동기화·백업) ─────────────────────────────── */
 export async function exportAll({ revisions = false } = {}) {
   const loaded = await loadDoc();
-  const bodies = await loadBodies(Object.keys(loaded.doc.posts));
+  const bodies = await loadBodies([...Object.keys(loaded.doc.posts), ...Object.keys(loaded.doc.info || {})]);
   return {
     ver: loaded.ver, doc: loaded.doc, bodies,
     ...(revisions ? { revisions: await loadRevisions(500), design_store: await exportDesignStore(loaded.doc) } : {}),
@@ -309,15 +337,27 @@ export async function exportAll({ revisions = false } = {}) {
 }
 
 /* ── 최초 이전: 없는 항목만 추가 (기존 데이터는 절대 덮어쓰지 않음) ───── */
-export async function seedMissing({ blocks = [], posts = [], gallery = [] }) {
-  const summary = { blocks: 0, posts: 0, gallery: 0, skippedGallery: false };
+export async function seedMissing({ blocks = [], posts = [], gallery = [], orgs = [] }) {
+  const summary = { blocks: 0, posts: 0, gallery: 0, orgs: 0, skippedGallery: false };
   const cleanBlocks = blocks.map(b => ({ ...clean('content_blocks', b, { insert: true }), ...clean('content_blocks', b) }));
   const cleanPosts = posts.map(p => clean('posts', p, { insert: true }));
   const cleanGallery = gallery.map(g => clean('gallery_items', g, { insert: true }));
+  const cleanOrgs = orgs.map(o => clean('org_links', o, { insert: true }));
   const { result } = await mutate(async (doc, tx) => {
     const stamp = now();
     const base = { version: 1, created_at: stamp, updated_at: stamp, updated_by: 'seed' };
-    const s = { blocks: 0, posts: 0, gallery: 0, skippedGallery: false };
+    const s = { blocks: 0, posts: 0, gallery: 0, orgs: 0, skippedGallery: false };
+    // 기관 배너 기본 목록은 처음 한 번만 넣는다 (관장님이 지운 기관이 다시 생기지 않도록 표시를 남김)
+    if (cleanOrgs.length && !doc.orgs_seeded) {
+      if (!Object.keys(doc.orgs).length) {
+        cleanOrgs.forEach((o, i) => {
+          const id = randomUUID();
+          doc.orgs[id] = { ...DEFAULTS.org_links, ...o, sort: i, id, ...base };
+          s.orgs++;
+        });
+      }
+      doc.orgs_seeded = stamp;
+    }
     for (const b of cleanBlocks) {
       if (doc.blocks[b.key]) continue;
       doc.blocks[b.key] = { ...DEFAULTS.content_blocks, ...b, ...base };

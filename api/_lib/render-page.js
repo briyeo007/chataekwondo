@@ -3,18 +3,19 @@
 // 저장소 → content/ 파일(동기화 사본) → 원본 HTML 순으로 대체한다 → 사이트 무중단.
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { getPage, getPost, configured } from './data.js';
+import { getPage, getPost, getInfo, configured } from './data.js';
 import { applySlots } from './slots.js';
 import { renderPost } from './post.js';
 import { sanitize } from './sanitize.js';
-import { newsCards, indexNewsCards, galleryItems, GALLERY_PANES, instructorsSection } from './lists.js';
+import { newsCards, indexNewsCards, galleryItems, GALLERY_PANES, instructorsSection, infoCards, orgsSection } from './lists.js';
 import { applyDesign } from './design-render.js';
 import { applySite } from './site.js';
 
 const ROOT = process.cwd();
 // 콘텐츠 영역이 없는 페이지도 디자인 적용을 위해 이곳을 거친다 (vercel.json routes 와 일치해야 함)
 export const PAGES = new Set(['index', 'news', 'gallery', 'greeting', 'instructor', 'philosophy',
-  'facility', 'directions', 'contact', 'register', 'register-adult', 'register-kids', 'register-blue', 'register-red', 'register-thanks']);
+  'facility', 'directions', 'contact', 'register', 'register-adult', 'register-kids', 'register-blue', 'register-red', 'register-thanks', 'info']);
+const INFO_TEMPLATE = 'api/_lib/info-template.html';
 const POST_SLUG = /^[a-z0-9][a-z0-9-]{0,80}$/;
 const CACHE_OK = 'public, max-age=0, s-maxage=30, stale-while-revalidate=300';
 const CACHE_FALLBACK = 'public, max-age=0, s-maxage=10';
@@ -40,6 +41,9 @@ function buildLists(page, data) {
   if (page === 'news') lists.news = newsCards(data.posts || []);
   if (page === 'index') lists['index-news'] = indexNewsCards(data.posts || []);
   if (page === 'instructor') lists.instructors = instructorsSection(data.instructors || []);
+  if (page === 'info') lists.info = infoCards(data.info || []);
+  // 기관 배너를 아직 저장소에 넣지 않았으면(null) 페이지에 적힌 기본 배너를 그대로 둔다
+  if (page === 'index' && Array.isArray(data.orgs)) lists['index-orgs'] = orgsSection(data.orgs);
   if (page === 'gallery') {
     for (const pane of GALLERY_PANES) {
       lists[`gallery:${pane}`] = galleryItems((data.gallery || []).filter(g => g.pane === pane), pane);
@@ -89,15 +93,33 @@ async function renderPostPage(slug, override) {
   return result(200, applySite(applyDesign(renderPost(tpl, found.post, sanitize), 'post', pick(override, found.design)), found.site), CACHE_OK, mode);
 }
 
+/** 태권도 정보 글: 파일 없이 info-template.html 로만 그린다. 저장소가 없거나 읽지 못하면 없는 페이지로 응답 */
+async function renderInfoPage(slug, override) {
+  if (!configured()) return result(404, NOT_FOUND, CACHE_FALLBACK, 'static');
+  let found;
+  try {
+    found = await getInfo(slug);
+  } catch (e) {
+    console.error('[cms] getInfo failed', slug, e.message);
+  }
+  if (!found) return result(404, NOT_FOUND, CACHE_FALLBACK, 'fallback');
+  const mode = found.source || 'db';
+  if (found.status !== 'ok') return result(404, NOT_FOUND, CACHE_OK, mode);
+  const tpl = await readTemplate(INFO_TEMPLATE);
+  const html = renderPost(tpl, { ...found.post, after_html: '' }, sanitize);
+  return result(200, applySite(applyDesign(html, 'post', pick(override, found.design)), found.site), CACHE_OK, mode);
+}
+
 /**
- * @param {{ page?: string|null, post?: string|null }} target
+ * @param {{ page?: string|null, post?: string|null, info?: string|null }} target
  * @param {{ design?: object }} [opts] design 을 주면 게시된 디자인 대신 사용 (미리보기 전용)
  * @returns {Promise<{status:number, html:string, cache:string, mode:string}>}
  */
-export async function renderRoute({ page, post }, { design } = {}) {
+export async function renderRoute({ page, post, info }, { design } = {}) {
   try {
     if (page && PAGES.has(page)) return await renderPage(page, design);
     if (post && POST_SLUG.test(post)) return await renderPostPage(post, design);
+    if (info && POST_SLUG.test(info)) return await renderInfoPage(info, design);
     return result(404, NOT_FOUND, CACHE_FALLBACK, 'none');
   } catch (e) {
     // 예기치 못한 오류: 가능하면 원본 파일로 응답

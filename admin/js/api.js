@@ -80,6 +80,20 @@ export const db = {
   deleteInstructor: id => call('DELETE', `instructor?id=${encodeURIComponent(id)}`),
   reorderInstructors: ids => call('POST', 'instructors-order', { ids }),
 
+  // 태권도 정보
+  listInfo: () => call('GET', 'infos'),
+  getInfo: id => call('GET', `info?id=${encodeURIComponent(id)}`),
+  insertInfo: row => call('POST', 'info', row),
+  updateInfo: (id, version, patch) => call('PATCH', 'info', { id, version, patch }),
+  deleteInfo: id => call('DELETE', `info?id=${encodeURIComponent(id)}`),
+
+  // 기관 배너
+  listOrgs: () => call('GET', 'orgs'),
+  insertOrg: row => call('POST', 'org', row),
+  updateOrg: (id, version, patch) => call('PATCH', 'org', { id, version, patch }),
+  deleteOrg: id => call('DELETE', `org?id=${encodeURIComponent(id)}`),
+  reorderOrgs: ids => call('POST', 'orgs-order', { ids }),
+
   // 변경 기록
   listRevisions: (limit = 150) => call('GET', `revisions?limit=${limit}`),
   restoreRevision: id => call('POST', 'restore', { id }),

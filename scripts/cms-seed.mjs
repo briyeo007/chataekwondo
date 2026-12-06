@@ -5,6 +5,7 @@
 //   npm run cms:seed
 import { extractAll } from './lib/extract.mjs';
 import { loadEnv, api, confirm, fail } from './lib/remote.mjs';
+import { DEFAULT_ORGS } from '../api/_lib/orgs.js';
 
 loadEnv();
 const src = extractAll();
@@ -42,9 +43,14 @@ try {
     }
   }
 
-  if (!newBlocks.length && !newPosts.length && !(galleryEmpty && src.gallery.length)) { console.log('✓ 추가할 항목 없음'); process.exit(0); }
+  // 기관 배너 기본 목록: 서버에 한 번도 넣은 적이 없을 때만 (관장님이 지운 기관은 다시 넣지 않음)
+  const orgsNeeded = !cur.doc.orgs_seeded;
+  const orgCount = Object.keys(cur.doc.orgs || {}).length;
+  console.log(`기관 배너:   ${orgsNeeded ? (orgCount ? `이미 ${orgCount}개 등록됨 → 기본 목록 넣지 않고 표시만 남김` : `기본 ${DEFAULT_ORGS.length}개 추가 (${DEFAULT_ORGS.map(o => o.name).join(', ')})`) : '이미 넣음, 건너뜀'}`);
+
+  if (!newBlocks.length && !newPosts.length && !(galleryEmpty && src.gallery.length) && !orgsNeeded) { console.log('✓ 추가할 항목 없음'); process.exit(0); }
   if (!(await confirm('위 항목을 서버에 추가합니다 (기존 데이터는 변경하지 않음).'))) process.exit(0);
-  const r = await api('POST', 'seed', { blocks: newBlocks, posts: newPosts, gallery: galleryEmpty ? src.gallery : [] });
-  console.log(`✓ 추가 완료: 문구 ${r.blocks}, 글 ${r.posts}, 갤러리 ${r.gallery}`);
+  const r = await api('POST', 'seed', { blocks: newBlocks, posts: newPosts, gallery: galleryEmpty ? src.gallery : [], orgs: orgsNeeded ? DEFAULT_ORGS : [] });
+  console.log(`✓ 추가 완료: 문구 ${r.blocks}, 글 ${r.posts}, 갤러리 ${r.gallery}, 기관 배너 ${r.orgs ?? 0}`);
   console.log('  이어서 npm run cms:verify 로 확인하고, npm run sync 로 content/ 폴더를 받으세요.');
 } catch (e) { fail(e); }

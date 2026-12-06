@@ -66,6 +66,70 @@ export function galleryItems(items, pane) {
 
 export const GALLERY_PANES = ['all', 'france', 'broadcast', 'exam', 'daily'];
 
+/* ── 태권도 정보 (info.html) ─────────────────────────────────────────
+   카드 모양은 도장 소식과 같고(.news-card), 사진이 없으면 🥋 그림을 보여 준다. 글이 없으면 안내 문구. */
+export const infoUrl = p => `info-${p.slug}.html`;
+
+export function infoCards(list) {
+  if (!list.length) {
+    return `
+    <div class="info-empty">
+      <p class="info-empty-icon" aria-hidden="true">🥋</p>
+      <p>아직 등록된 태권도 정보가 없습니다.</p>
+      <p class="info-empty-sub">태권도 관련 소식과 안내가 곧 올라올 예정입니다.</p>
+    </div>
+  `;
+  }
+  const cards = list.map(p => {
+    const img = safeUrl(p.cover_url);
+    return `
+    <a href="${a(infoUrl(p))}" class="news-card">
+      <div class="news-card-img${img ? '' : ' no-img'}">${img
+        ? `<img src="${a(img)}" alt="${a(p.cover_alt || p.title)}" loading="lazy">`
+        : '<span aria-hidden="true">🥋</span>'}</div>
+      <div class="news-card-body">
+        <div class="news-card-meta">
+          <span class="news-card-date">${h(dotDate(p.published_on))}</span>
+          ${p.category ? `<span class="news-card-badge">${h(p.category)}</span>` : ''}
+        </div>
+        <h2 class="news-card-title">${h(p.title)}</h2>
+        ${p.excerpt ? `<p class="news-card-excerpt">${h(p.excerpt)}</p>` : ''}
+        <span class="news-card-link">자세히 보기</span>
+      </div>
+    </a>
+`;
+  }).join('');
+  return `\n${cards}\n  `;
+}
+
+/* ── 메인 페이지 › 태권도 관련 기관 배너 (index.html) ─────────────────────
+   공개된 기관이 없으면 빈 문자열 → 영역 자체가 보이지 않는다. 스타일은 index.html 의 .cha-orgs-* */
+const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+const isWeb = u => /^https?:\/\//i.test(String(u || ''));
+
+export const visibleOrgs = list => (list || []).filter(o => o.is_published !== false && isWeb(o.link_url))
+  .sort((x, y) => (x.sort ?? 0) - (y.sort ?? 0) || String(x.created_at).localeCompare(String(y.created_at)));
+
+export function orgsSection(list) {
+  const shown = visibleOrgs(list);
+  if (!shown.length) return '';
+  const cards = shown.map(o => {
+    const img = o.image_url ? safeUrl(o.image_url) : '';
+    return `
+      <a class="cha-orgs-card${img ? ' has-img' : ''}" href="${a(o.link_url)}" target="_blank" rel="noopener noreferrer" aria-label="${a(`${o.name} 홈페이지 (새 창)`)}">
+        ${img ? `<img src="${a(img)}" alt="${a(o.image_alt || o.name)}" loading="lazy">\n        ` : ''}<span class="cha-orgs-name">${h(o.name)}</span>
+        <span class="cha-orgs-host">${h(hostOf(o.link_url))} ↗</span>
+      </a>`;
+  }).join('');
+  return `
+<section class="cha-orgs" aria-labelledby="cha-orgs-title">
+  <h2 id="cha-orgs-title">태권도 관련 기관</h2>
+  <div class="cha-orgs-grid">${cards}
+  </div>
+</section>
+`;
+}
+
 /* ── 지도자 소개 › 사범 프로필 (instructor.html) ─────────────────────────
    공개된 프로필이 없으면 빈 문자열 → 섹션 자체가 보이지 않는다. 스타일은 instructor.html 의 .staff-* */
 const lines = s => String(s || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);

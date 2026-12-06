@@ -17,7 +17,8 @@
     "cms:restore": "node scripts/cms-restore.mjs",
     "admin": "node scripts/admin-account.mjs",
     "vendor": "node -e \"require('fs').copyFileSync('node_modules/dompurify/dist/purify.min.js','admin/vendor/purify.min.js')\"",
-    "test:instructors-ui": "node --test scripts/test-instructors-ui.mjs"
+    "test:instructors-ui": "node --test scripts/test-instructors-ui.mjs",
+    "test:info-ui": "node --test scripts/test-info-ui.mjs"
   },
   "dependencies": {
     "parse5": "^7.3.0",

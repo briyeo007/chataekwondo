@@ -28,7 +28,7 @@ const DEVICES = {
 };
 const PREVIEW_PAGES = [
   ['index', '메인 화면'], ['greeting', '대표사범 인사말'], ['instructor', '지도자 소개'], ['philosophy', '교육 철학'],
-  ['facility', '시설 안내'], ['gallery', '갤러리'], ['contact', '오시는 길'], ['news', '도장 소식'],
+  ['facility', '시설 안내'], ['gallery', '갤러리'], ['contact', '오시는 길'], ['news', '도장 소식'], ['info', '태권도 정보'],
   ['register', '가입 안내'], ['register-adult', '성인반 신청'], ['register-kids', '유소년반 신청'],
 ];
 const HISTORY_KIND = { publish: '게시한 디자인', 'draft-backup': '게시하지 않은 작업 보관본' };
@@ -352,7 +352,8 @@ export async function renderDesign(main) {
       if (!m) return;
       const name = m[1] || 'index';
       const post = name.match(/^post-(.+)$/);
-      showPage(post ? `post=${post[1]}` : `page=${name}`);
+      const info = name.match(/^info-(.+)$/);
+      showPage(post ? `post=${post[1]}` : info ? `info=${info[1]}` : `page=${name}`);
     }
   }
   window.addEventListener('message', onMessage);

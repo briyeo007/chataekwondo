@@ -17,6 +17,8 @@ export async function renderDashboard(main) {
       <button class="quick" data-go="post" data-new="1"><span class="ico">✍️</span><b>새 소식 쓰기</b><small>도장 소식에 글 올리기</small></button>
       <button class="quick" data-go="gallery"><span class="ico">📸</span><b>사진 올리기</b><small>갤러리 사진 관리</small></button>
       <button class="quick" data-go="pages"><span class="ico">📝</span><b>페이지 문구 수정</b><small>인사말·소개글·메인 화면</small></button>
+      <button class="quick" data-go="info" data-new="1"><span class="ico">📚</span><b>태권도 정보 쓰기</b><small>태권도 소식·안내 글 올리기</small></button>
+      <button class="quick" data-go="orgs"><span class="ico">🔗</span><b>기관 배너</b><small>메인 화면 아래 기관 링크</small></button>
     </div>
 
     <div class="stat-row">

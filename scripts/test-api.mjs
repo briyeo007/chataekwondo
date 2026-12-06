@@ -612,7 +612,7 @@ test('추가 섹션 백업·복구: 게시 → 백업 → 삭제 → cms:restore
 
 test('메뉴 백업·복구: 게시 → 동기화 사본 → 백업 → 초기화 → 복구, 이전 디자인 되돌리기', async () => {
   const menu = {
-    main: { order: ['about', 'index', 'gallery', 'contact', 'news', 'register-adult'], children: ['greeting', 'instructor', 'philosophy', 'facility'], items: { gallery: { label: '사진첩' }, contact: { hidden: true } } },
+    main: { order: ['about', 'index', 'gallery', 'contact', 'news', 'info', 'register-adult'], children: ['greeting', 'instructor', 'philosophy', 'facility'], items: { gallery: { label: '사진첩' }, contact: { hidden: true } } },
     legacy: { items: { news: { label: '옛 소식' } } },
   };
   const design = { schema: 1, menu };
@@ -761,6 +761,131 @@ test('사범 프로필: 추가·수정·공개·순서·삭제, 충돌 방지, �
   assert.equal((await admin('GET', 'instructors')).data.length, 2);
   // 정리 (다음 시험에 영향 없도록)
   for (const x of (await admin('GET', 'instructors')).data) await admin('DELETE', `instructor?id=${x.id}`);
+});
+
+test('태권도 정보: 작성·수정·공개·삭제, 도장 소식과 분리, 충돌 방지, 동기화 사본·백업 복구', async () => {
+  assert.equal((await admin('GET', 'infos')).data.length, 0);
+  assert.match((await page('/info.html')).html, /아직 등록된 태권도 정보가 없습니다/);
+  assert.equal((await admin('POST', 'info', { title: '' })).status, 400); // 제목 필수
+  assert.equal((await admin('POST', 'info', { title: 'x', published_on: '2026-12-06', cover_url: 'javascript:alert(1)' })).status, 400);
+  const a = (await admin('POST', 'info', { title: '시험 정보 A', category: '심사 안내', published_on: '2026-12-01', excerpt: '요약 A', body_html: '<p>본문 A</p><img src=x onerror=alert(1)>', is_published: true })).data;
+  const b = (await admin('POST', 'info', { title: '시험 정보 B', published_on: '2026-12-05', body_html: '<p>본문 B</p>', is_published: false })).data;
+  assert.match(a.slug, /^\d{8}-[0-9a-f]{4}$/);
+  assert.equal(b.category, '태권도 정보');
+  // 로그인 없이는 불가
+  const saved = cookie; cookie = '';
+  assert.equal((await admin('GET', 'infos')).status, 401);
+  assert.equal((await admin('POST', 'info', { title: 'x', published_on: '2026-12-06' })).status, 401);
+  cookie = saved;
+  let list = (await page('/info.html')).html;
+  assert.match(list, /시험 정보 A/);
+  assert.doesNotMatch(list, /시험 정보 B|아직 등록된/); // 비공개
+  const pa = await page(`/info-${a.slug}.html`);
+  assert.equal(pa.status, 200);
+  assert.match(pa.html, /<h1 class="article-title">시험 정보 A<\/h1>/);
+  assert.match(pa.html, /<p>본문 A<\/p>/);
+  assert.doesNotMatch(pa.html, /onerror/);
+  assert.equal((await page(`/info-${b.slug}.html`)).status, 404);
+  assert.doesNotMatch((await page('/news.html')).html, /시험 정보/); // 도장 소식과 분리
+  assert.equal((await page(`/post-${a.slug}.html`)).status, 404);
+  // 공개 전환 → 최신순, 옛 버전 저장은 충돌
+  const b2 = (await admin('PATCH', 'info', { id: b.id, version: b.version, patch: { is_published: true } })).data;
+  assert.equal((await admin('PATCH', 'info', { id: b.id, version: b.version, patch: { title: '옛 버전' } })).status, 409);
+  list = (await page('/info.html')).html;
+  assert.ok(list.indexOf('시험 정보 B') < list.indexOf('시험 정보 A'));
+  const full = (await admin('GET', `info?id=${a.id}`)).data;
+  assert.match(full.body_html, /본문 A/);
+  // 동기화 사본: 서버 → content/info/ (한 방향)
+  assert.equal(runSync().status, 0);
+  const jf = join(CONTENT, 'info', `${a.slug}.json`);
+  assert.equal(JSON.parse(readFileSync(jf, 'utf8')).title, '시험 정보 A');
+  assert.match(readFileSync(join(CONTENT, 'info', `${a.slug}.body.html`), 'utf8'), /본문 A/);
+  writeFileSync(jf, JSON.stringify({ ...JSON.parse(readFileSync(jf, 'utf8')), title: 'PC에서 고친 제목' }));
+  let r = runSync();
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.doesNotMatch((await page('/info.html')).html, /PC에서 고친 제목/);
+  // 백업 → 삭제 → 변경 기록 / cms:restore 로 복구
+  const dir = join(WORK, 'info-backup');
+  const script = name => join(ROOT, 'scripts', name);
+  assert.equal(spawnSync(process.execPath, [script('cms-backup.mjs'), '--env', ENV_FILE, '--out', dir, '--no-files'], { encoding: 'utf8' }).status, 0);
+  assert.equal((await admin('DELETE', `info?id=${a.id}`)).status, 200);
+  assert.equal((await page(`/info-${a.slug}.html`)).status, 404);
+  const rev = (await admin('GET', 'revisions')).data.find(x => x.table_name === 'info_posts' && x.row_key === a.id && x.op === 'delete');
+  assert.equal((await admin('POST', 'restore', { id: rev.id })).status, 200);
+  assert.match((await page(`/info-${a.slug}.html`)).html, /본문 A/);
+  await admin('DELETE', `info?id=${b2.id}`);
+  const apply = spawnSync(process.execPath, [script('cms-restore.mjs'), dir, '--env', ENV_FILE, '--apply', '--yes'], { encoding: 'utf8' });
+  assert.equal(apply.status, 0, apply.stdout + apply.stderr);
+  assert.match(apply.stdout, /info_posts: 다시 추가 1/);
+  assert.match((await page(`/info-${b.slug}.html`)).html, /본문 B/);
+  // 서버에서 지운 글의 사본은 content/ 에서 치움
+  for (const x of (await admin('GET', 'infos')).data) await admin('DELETE', `info?id=${x.id}`);
+  r = runSync();
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.ok(!existsSync(jf));
+});
+
+test('기관 배너: 기본 목록은 처음 한 번만, 추가·수정·순서·공개·삭제, 주소 검증, 동기화 사본', async () => {
+  const { DEFAULT_ORGS } = await import('../api/_lib/orgs.js');
+  const area = html => html.split('<div data-cms-list="index-orgs">')[1].split('<div id="cha-footer-placeholder">')[0];
+  // 넣기 전: 페이지에 적힌 기본 배너
+  assert.equal((await admin('GET', 'orgs')).data.length, 0);
+  assert.match(area((await page('/')).html), /국기원/);
+  const s1 = await sync('POST', 'seed', { orgs: DEFAULT_ORGS });
+  assert.equal(s1.data.orgs, 5);
+  assert.equal((await sync('POST', 'seed', { orgs: DEFAULT_ORGS })).data.orgs, 0); // 두 번 넣지 않음
+  let orgs = (await admin('GET', 'orgs')).data;
+  assert.deepEqual(orgs.map(o => o.name), DEFAULT_ORGS.map(o => o.name));
+  let home = area((await page('/')).html);
+  for (const o of DEFAULT_ORGS) assert.ok(home.includes(`href="${o.link_url}" target="_blank" rel="noopener noreferrer"`), o.name);
+  // 주소 검증
+  assert.equal((await admin('POST', 'org', { name: 'x', link_url: 'javascript:alert(1)' })).status, 400);
+  assert.equal((await admin('POST', 'org', { name: 'x', link_url: '/news.html' })).status, 400);
+  assert.equal((await admin('POST', 'org', { name: 'x', link_url: 'https://nodot' })).status, 400);
+  assert.equal((await admin('POST', 'org', { name: '', link_url: 'https://a.example.org' })).status, 400);
+  // 추가 → 맨 뒤, 사진, 순서 변경, 비공개
+  const n = (await admin('POST', 'org', { name: '시험 기관', link_url: 'https://test.example.org', image_url: '/images/logo.jpg', is_published: true })).data;
+  assert.equal(n.sort, 5);
+  home = area((await page('/')).html);
+  assert.ok(home.indexOf('태권도원') < home.indexOf('시험 기관'));
+  assert.match(home, /<img src="\/images\/logo\.jpg" alt="시험 기관"/);
+  orgs = (await admin('GET', 'orgs')).data;
+  assert.equal((await admin('POST', 'orgs-order', { ids: [n.id, ...orgs.filter(o => o.id !== n.id).map(o => o.id)] })).status, 200);
+  home = area((await page('/')).html);
+  assert.ok(home.indexOf('시험 기관') < home.indexOf('국기원'));
+  const kk = (await admin('GET', 'orgs')).data.find(o => o.name === '국기원');
+  await admin('PATCH', 'org', { id: kk.id, version: kk.version, patch: { is_published: false } });
+  assert.equal((await admin('PATCH', 'org', { id: kk.id, version: kk.version, patch: { name: '옛 버전' } })).status, 409);
+  assert.doesNotMatch(area((await page('/')).html), /국기원/);
+  // 동기화 사본
+  assert.equal(runSync().status, 0);
+  const copy = JSON.parse(readFileSync(join(CONTENT, 'orgs.json'), 'utf8'));
+  assert.equal(copy[0].name, '시험 기관');
+  assert.equal(copy.length, 6);
+  // 모두 삭제하면 영역이 사라지고, 다시 seed 해도 기본 목록이 되살아나지 않음
+  for (const o of (await admin('GET', 'orgs')).data) assert.equal((await admin('DELETE', `org?id=${o.id}`)).status, 200);
+  assert.doesNotMatch((await page('/')).html, /class="cha-orgs"/);
+  assert.equal((await sync('POST', 'seed', { orgs: DEFAULT_ORGS })).data.orgs, 0);
+  assert.equal((await admin('GET', 'orgs')).data.length, 0);
+  assert.equal(runSync().status, 0);
+  assert.deepEqual(JSON.parse(readFileSync(join(CONTENT, 'orgs.json'), 'utf8')), []);
+  // 변경 기록으로 하나 되살리기
+  const rev = (await admin('GET', 'revisions')).data.find(x => x.table_name === 'org_links' && x.op === 'delete' && x.old_data.name === '세계태권도연맹');
+  assert.equal((await admin('POST', 'restore', { id: rev.id })).status, 200);
+  assert.match(area((await page('/')).html), /세계태권도연맹/);
+});
+
+test('메뉴: 태권도 정보 추가 전에 저장한 메뉴 순서도 그대로 적용 (새 메뉴는 도장 소식 뒤)', async () => {
+  const old = { schema: 1, menu: { main: { order: ['about', 'index', 'gallery', 'contact', 'news', 'register-adult'] } } };
+  const rev = (await admin('POST', 'design-draft', { data: old, rev: await draftRev() })).data.rev;
+  assert.equal((await admin('POST', 'design-publish', { rev })).status, 200);
+  const nav = (await page('/news.html')).html.match(/id="navLinks"[\s\S]*?<\/button>/)[0];
+  const hrefs = [...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]).filter(h => !h.startsWith('#'));
+  assert.deepEqual(hrefs.filter(h => !['instructor.html', 'greeting.html', 'philosophy.html', 'facility.html'].includes(h)),
+    ['index.html', 'gallery.html', 'contact.html', 'news.html', 'info.html', 'register-adult.html']);
+  assert.ok(nav.indexOf('cha-nav-dropdown') < nav.indexOf('index.html'));
+  const r = (await admin('POST', 'design-restore', { id: 'original', rev: await draftRev() })).data;
+  await admin('POST', 'design-publish', { rev: r.rev });
 });
 
 test('페이지 문구 이름·종류 맞춤: 내용은 그대로, 바뀔 것 없으면 저장하지 않음', async () => {

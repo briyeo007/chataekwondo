@@ -65,12 +65,16 @@
       "dest": "/api/render?page=index"
     },
     {
-      "src": "/(news|gallery|greeting|instructor|philosophy|facility|directions|contact|register|register-adult|register-kids|register-blue|register-red|register-thanks)\\.html",
+      "src": "/(news|gallery|greeting|instructor|philosophy|facility|directions|contact|register|register-adult|register-kids|register-blue|register-red|register-thanks|info)\\.html",
       "dest": "/api/render?page=$1"
     },
     {
       "src": "/post-([a-z0-9-]+)\\.html",
       "dest": "/api/render?post=$1"
+    },
+    {
+      "src": "/info-([a-z0-9-]+)\\.html",
+      "dest": "/api/render?info=$1"
     },
     {
       "handle": "filesystem"
