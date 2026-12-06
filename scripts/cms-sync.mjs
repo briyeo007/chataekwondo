@@ -23,6 +23,7 @@ const LOG_FILE = join(CMS, 'sync.log');
 const LOCK_FILE = join(CMS, 'sync.lock');
 const INTERVAL_MS = 2 * 60 * 1000;
 const BACKUP_KEEP = 30;
+const FILES_FORMAT = 2; // 2: 태권도 정보(info/)·기관 배너(orgs.json) 사본 추가 (2026-12-06)
 
 mkdirSync(CMS, { recursive: true });
 const site = loadEnv();
@@ -79,7 +80,8 @@ async function pushLocal(state) {
 
 /* ── 2) 서버 내용 받기 ─────────────────────────────────────── */
 async function pull(state, touched, force) {
-  const since = force || !state ? -1 : state.ver;
+  // 사본 파일 종류가 늘어난 코드로 바뀌면(FILES_FORMAT) 서버 버전이 같아도 한 번 전체를 다시 받는다
+  const since = force || !state || state.format !== FILES_FORMAT ? -1 : state.ver;
   const exp = await api('GET', `pull?since=${since}`);
   if (exp.unchanged) return { state, changed: 0 };
   const files = exportToFiles(exp);
@@ -127,7 +129,7 @@ async function pull(state, touched, force) {
   if (changed) log(`✓ 서버 변경을 content/ 에 반영했습니다 (파일 ${changed}개, 버전 ${exp.ver})`);
 
   await syncMedia(exp.doc.media || {});
-  const next = { site, ver: exp.ver, synced_at: new Date().toISOString(), base: exportToBase(exp), files: hashes };
+  const next = { site, format: FILES_FORMAT, ver: exp.ver, synced_at: new Date().toISOString(), base: exportToBase(exp), files: hashes };
   saveState(next);
   return { state: next, changed };
 }
