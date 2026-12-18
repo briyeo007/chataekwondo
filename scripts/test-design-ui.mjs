@@ -38,7 +38,7 @@ async function waitPreview(fn, arg) {
     await page.waitForTimeout(100);
   }
 }
-const heroColor = () => getComputedStyle(document.querySelector('.cha-hero-btn.primary')).backgroundColor;
+const heroColor = () => getComputedStyle(document.querySelector('.cha-dot.is-on'), '::before').backgroundColor;
 const status = () => page.locator('[data-status]').textContent();
 const openDesign = async () => { await page.goto(`${SITE}/admin/?v=design`); await page.waitForSelector('.ds-frame:not(.pending)'); };
 const clickConfirm = name => page.locator('.modal-actions button', { hasText: name }).click();
@@ -95,7 +95,7 @@ test('미리보기는 격리됨: 관리자 권한·쿠키에 접근 불가, 폼 
   assert.equal(await f.evaluate(() => { try { return document.cookie; } catch { return 'blocked'; } }), 'blocked');
   assert.equal(await f.evaluate(() => fetch('/api/admin/me').then(r => r.status, () => 'blocked')), 'blocked');
   // 재생되지 않는 영상은 대표 사진으로 표시
-  assert.match(await f.evaluate(() => document.querySelector('.video-container').style.background), /i\.ytimg\.com\/vi\/kugTDSEbQBs/);
+  assert.match(await f.evaluate(() => document.querySelector('.cha-slide').style.background), /i\.ytimg\.com\/vi\/kugTDSEbQBs/);
 });
 
 test('PC·태블릿·모바일 미리보기: 실제 화면 폭으로 그려짐', async () => {
@@ -118,7 +118,7 @@ test('색상을 바꾸면 미리보기에 바로 반영, 홈페이지·임시 �
   const before = await home();
   await page.locator('[data-color="accent"]').fill('#00aa11');
   await waitPreview(fn => fn, true);
-  await waitPreview(new Function('return getComputedStyle(document.querySelector(".cha-hero-btn.primary")).backgroundColor === "rgb(0, 170, 17)"'));
+  await waitPreview(new Function('return getComputedStyle(document.querySelector(".cha-dot.is-on"), "::before").backgroundColor === "rgb(0, 170, 17)"'));
   assert.match(await status(), /저장하지 않은 변경/);
   assert.equal(await home(), before);
   assert.equal((await (await page.request.get(`${SITE}/api/admin/design`)).json()).draft, null);
@@ -128,7 +128,7 @@ test('글꼴·버튼·여백 선택, 색상 조합, 낮은 대비 경고', async
   await page.locator('[data-font="heading"]').selectOption('nanum-gothic');
   await page.locator('[data-path="button.shape"] button[data-v="square"]').click();
   await page.locator('[data-path="spacing"] button[data-v="wide"]').click();
-  await waitPreview(new Function('return getComputedStyle(document.querySelector(".cha-hero-btn.primary")).borderRadius === "4px" && getComputedStyle(document.querySelector("h1")).fontFamily.includes("Nanum Gothic")'));
+  await waitPreview(new Function('return getComputedStyle(document.querySelector(".cha-btn")).borderRadius === "4px" && getComputedStyle(document.querySelector("h1")).fontFamily.includes("Nanum Gothic")'));
   await page.locator('[data-color="dark"]').fill('#ffffff');
   assert.equal(await page.locator('[data-warn]').isVisible(), true);
   await page.locator('[data-palette="1"]').click();
@@ -136,7 +136,7 @@ test('글꼴·버튼·여백 선택, 색상 조합, 낮은 대비 경고', async
   assert.equal(await page.locator('[data-color="dark"]').inputValue(), '#12306b');
   await page.locator('[data-palette="0"]').click();
   await page.locator('[data-color="accent"]').fill('#00aa11');
-  await waitPreview(new Function('return getComputedStyle(document.querySelector(".cha-hero-btn.primary")).backgroundColor === "rgb(0, 170, 17)"'));
+  await waitPreview(new Function('return getComputedStyle(document.querySelector(".cha-dot.is-on"), "::before").backgroundColor === "rgb(0, 170, 17)"'));
 });
 
 test('미리보기 안의 링크를 눌러도 미리보기 안에서 이동', async () => {
@@ -164,7 +164,7 @@ test('임시 저장: 새로고침해도 유지, 홈페이지는 그대로', asyn
   await openDesign();
   assert.equal(await page.locator('[data-color="accent"]').inputValue(), '#00aa11');
   assert.match(await status(), /아직 게시 전/);
-  await waitPreview(new Function('return getComputedStyle(document.querySelector(".cha-hero-btn.primary")).backgroundColor === "rgb(0, 170, 17)"'));
+  await waitPreview(new Function('return getComputedStyle(document.querySelector(".cha-dot.is-on"), "::before").backgroundColor === "rgb(0, 170, 17)"'));
   assert.doesNotMatch(await home(), /00aa11/);
 });
 
@@ -188,7 +188,7 @@ test('이전 디자인: 불러와도 게시 전에는 홈페이지 유지, 게�
   await page.locator('[data-load="original"]').click();
   await page.waitForFunction(() => /아직 게시 전/.test(document.querySelector('[data-status]').textContent));
   assert.equal(await page.locator('[data-color="accent"]').inputValue(), '#fcaf3b');
-  await waitPreview(new Function('return getComputedStyle(document.querySelector(".cha-hero-btn.primary")).backgroundColor === "rgb(252, 175, 59)"'));
+  await waitPreview(new Function('return getComputedStyle(document.querySelector(".cha-dot.is-on"), "::before").backgroundColor === "rgb(252, 175, 59)"'));
   assert.match(await home(), /00aa11/);
   await page.locator('[data-publish]').click();
   await clickConfirm('게시하기');
@@ -310,7 +310,7 @@ test('섹션: 사진·글 위치와 크기·정렬 변경, 미리보기 반영',
   assert.equal(m.align, 'center');
   assert.ok(m.h2 > 30, String(m.h2));
   assert.equal(m.bg, 'rgb(255, 243, 224)');
-  assert.equal(m.pad, '94px');
+  assert.equal(m.pad, '72px');
   // 모바일은 항상 세로 배치
   await page.locator('[data-device="mobile"]').click();
   await page.waitForTimeout(200);
@@ -480,7 +480,7 @@ test('메뉴: 이름·표시·드래그·위아래 버튼 → 미리보기 반�
   await waitPreview(() => /사진첩/.test(document.getElementById('navLinks').textContent));
   await settle();
   const labels = await previewFrame().evaluate(navLabels);
-  assert.deepEqual(labels, ['도장 소개 ▾', 'HOME', '사진첩', '도장 소식', '태권도 정보', '가입 신청']);
+  assert.deepEqual(labels, ['도장 소개', 'HOME', '사진첩', '도장 소식', '태권도 정보', '가입 신청']);
   const h = await home();
   assert.doesNotMatch(liveNav(h), /사진첩/);
   assert.match(liveNav(h), /contact\.html/);

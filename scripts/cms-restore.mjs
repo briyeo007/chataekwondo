@@ -65,7 +65,7 @@ try {
 
   const TYPES = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
   for (const p of files) {
-    await api('POST', `upload?path=${encodeURIComponent(p)}`, readFileSync(join(dir, 'media', p)), { raw: true, contentType: TYPES[extname(p).toLowerCase()] });
+    await api('POST', `upload?file=${encodeURIComponent(p)}`, readFileSync(join(dir, 'media', p)), { raw: true, contentType: TYPES[extname(p).toLowerCase()] });
   }
   const { results } = await api('POST', 'push', { changes: plan.map((p, i) => ({ ref: String(i), table: p.table, key: p.key, id: p.id, version: p.version, data: p.data, actor: 'restore' })) });
   const failed = results.filter(r => !r.ok);

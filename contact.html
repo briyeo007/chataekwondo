@@ -135,7 +135,9 @@
 <link rel="stylesheet" href="/wp-content/plugins/otter-blocks/build/blocks/posts-grid/style.css">
 <link rel="stylesheet" href="/wp-content/plugins/otter-blocks/assets/glide/glide.core.min.css">
 <link rel="stylesheet" href="/wp-content/plugins/otter-blocks/assets/glide/glide.theme.min.css">
-<link rel="stylesheet" href="/wp-content/plugins/otter-blocks/build/blocks/slider/style.css"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;900&display=swap"><link rel="stylesheet" href="/style.css"></head>
+<link rel="stylesheet" href="/wp-content/plugins/otter-blocks/build/blocks/slider/style.css"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;900&display=swap"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/renewal.css">
+<script src="/renewal.js" defer></script>
+</head>
 <body>
 
 <!-- HEADER -->
@@ -147,7 +149,7 @@
     <div class="cha-nav-links" id="navLinks">
       <a href="index.html">HOME</a>
       <div class="cha-nav-dropdown">
-        <span onclick="this.parentElement.classList.toggle('open')">도장 소개 ▾</span>
+        <span onclick="this.parentElement.classList.toggle('open')">도장 소개</span>
         <div class="cha-dropdown">
           <a href="instructor.html">지도자 소개</a>
           <a href="greeting.html">대표사범 인사말</a>
@@ -159,13 +161,21 @@
       <a href="contact.html" class="active">오시는 길</a>
       <a href="news.html">도장 소식</a>
       <a href="info.html">태권도 정보</a>
-      <a href="register.html" style="background:var(--accent);color:var(--dark);padding:8px 18px;border-radius:30px;font-weight:800;">가입 신청</a>
+      <a href="register.html">가입 신청</a>
     </div>
     <button class="cha-hamburger" onclick="document.getElementById('navLinks').classList.toggle('open')" aria-label="메뉴">
       <span></span><span></span><span></span>
     </button>
   </nav>
 </header>
+
+
+<!-- PAGE HERO -->
+<section class="page-hero hero-contact">
+  <p class="kicker">Location &amp; Contact</p>
+  <h1>오시는 길 &amp; 상담</h1>
+  <p>차 태권도 블루관과 차 태권도 레드관 두 곳에서 운영 중입니다.<br>지도와 경로 안내를 확인하세요.</p>
+</section>
 
 <!-- QUICK CONTACT BAR -->
 <div class="quick-bar">
@@ -175,13 +185,6 @@
     <div class="quick-item">🕐 블루관: 평일 10:30–22:00 / 토 09:00–15:50 &nbsp;|&nbsp; 레드관: 매일 10:00–22:00</div>
   </div>
 </div>
-
-<!-- PAGE HERO -->
-<section class="page-hero">
-  <p class="kicker">Location &amp; Contact</p>
-  <h1>오시는 길 &amp; 상담</h1>
-  <p>차 태권도 블루관과 차 태권도 레드관 두 곳에서 운영 중입니다.<br>지도와 경로 안내를 확인하세요.</p>
-</section>
 
 <!-- LOCATION SECTION -->
 <section class="location-section">
@@ -197,7 +200,7 @@
         <h3 class="loc-name">차 태권도 블루관</h3>
         <ul class="loc-info-list">
           <li><span class="icon">📍</span><span>서울시 서초구 사임당로 158<br><strong>래미안리더스원 상가 4층</strong></span></li>
-          <li><span class="icon">📞</span><span><a href="tel:01031809209" style="color:var(--accent);font-weight:700;">010-3180-9209</a></span></li>
+          <li><span class="icon">📞</span><span><a href="tel:01031809209" style="color:var(--dark);font-weight:700;">010-3180-9209</a></span></li>
           <li><span class="icon">🚇</span><span><strong>2호선 강남역</strong> 5번 출구에서 도보 7분</span></li>
           <li><span class="icon">🅿️</span><span>건물 내 주차 가능 · <strong>1시간 무료</strong> (1시간 초과 시 10분당 1,000원)</span></li>
           <li><span class="icon">🕐</span><span>평일(월–금) 10:30–22:00 / 토 09:00–15:50 / 일 정보없음</span></li>
@@ -215,7 +218,7 @@
         <h3 class="loc-name">차 태권도 레드관</h3>
         <ul class="loc-info-list">
           <li><span class="icon">📍</span><span>서울시 서초구 남부순환로339길 33<br><strong>송하 빌딩 2층</strong></span></li>
-          <li><span class="icon">📞</span><span><a href="tel:01049529397" style="color:var(--accent);font-weight:700;">010-4952-9397</a></span></li>
+          <li><span class="icon">📞</span><span><a href="tel:01049529397" style="color:var(--dark);font-weight:700;">010-4952-9397</a></span></li>
           <li><span class="icon">🚇</span><span><strong>3호선 남부터미널역</strong> 3번 출구에서 도보 7분</span></li>
           <li><span class="icon">🅿️</span><span>건물 앞 노상 주차 가능 · <strong>30분 무료</strong> (이후 유료)</span></li>
           <li><span class="icon">🕐</span><span>매일 10:00–22:00</span></li>
@@ -296,7 +299,7 @@
 <div class="cha-sticky-bar">
   <a href="tel:01031809209" class="cha-sticky-btn call">📞 전화상담</a>
   <a href="https://open.kakao.com/o/s4sunKK" target="_blank" class="cha-sticky-btn kakao">💬 카톡상담</a>
-  <a href="contact.html" class="cha-sticky-btn map" style="background:#555;">📍 오시는 길</a>
+  <a href="contact.html" class="cha-sticky-btn map">📍 오시는 길</a>
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>

@@ -154,7 +154,9 @@
 <link rel="stylesheet" href="/wp-content/plugins/otter-blocks/build/blocks/posts-grid/style.css">
 <link rel="stylesheet" href="/wp-content/plugins/otter-blocks/assets/glide/glide.core.min.css">
 <link rel="stylesheet" href="/wp-content/plugins/otter-blocks/assets/glide/glide.theme.min.css">
-<link rel="stylesheet" href="/wp-content/plugins/otter-blocks/build/blocks/slider/style.css"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;900&display=swap"><link rel="stylesheet" href="/style.css"></head>
+<link rel="stylesheet" href="/wp-content/plugins/otter-blocks/build/blocks/slider/style.css"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;900&display=swap"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/renewal.css">
+<script src="/renewal.js" defer></script>
+</head>
 <body>
 
 <!-- HEADER -->
@@ -166,7 +168,7 @@
     <div class="cha-nav-links" id="navLinks">
       <a href="index.html">HOME</a>
       <div class="cha-nav-dropdown">
-        <span onclick="this.parentElement.classList.toggle('open')">도장 소개 ▾</span>
+        <span onclick="this.parentElement.classList.toggle('open')">도장 소개</span>
         <div class="cha-dropdown">
           <a href="instructor.html" class="active">지도자 소개</a>
           <a href="greeting.html">대표사범 인사말</a>
@@ -178,7 +180,7 @@
       <a href="contact.html">오시는 길</a>
       <a href="news.html">도장 소식</a>
       <a href="info.html">태권도 정보</a>
-      <a href="register.html" style="background:var(--accent);color:var(--dark);padding:8px 18px;border-radius:30px;font-weight:800;">가입 신청</a>
+      <a href="register.html">가입 신청</a>
     </div>
     <button class="cha-hamburger" onclick="document.getElementById('navLinks').classList.toggle('open')" aria-label="메뉴">
       <span></span><span></span><span></span>
@@ -187,7 +189,7 @@
 </header>
 
 <!-- PAGE HERO -->
-<section class="page-hero">
+<section class="page-hero hero-instructor">
   <p class="kicker">Instructor Profile</p>
   <h1>지도자 소개</h1>
   <p data-cms="instructor.hero.desc" data-cms-label="상단 소개 문구">태권도 공인 8단, 한국체대 석사, 국기원 심사평가위원.<br>차 태권도를 이끄는 사람을 소개합니다.</p>
@@ -282,7 +284,7 @@
 <section class="overseas-section">
   <div class="container">
     <h2 class="section-title">해외 활동</h2>
-    <p class="section-sub" style="color:rgba(255,255,255,.6);">아시아·미주·유럽을 아우르는 순회 시범 및 교류 활동</p>
+    <p class="section-sub">아시아·미주·유럽을 아우르는 순회 시범 및 교류 활동</p>
     <div class="country-grid" data-cms-type="lines" data-cms="instructor.countries" data-cms-label="해외 활동 국가 (한 줄에 하나)">
       <span class="country-tag">🇺🇸 미국</span>
       <span class="country-tag">🇦🇺 호주</span>
@@ -358,14 +360,11 @@
 <div data-cms-list="instructors"></div>
 
 <!-- CTA -->
-<section style="background:var(--dark);padding:72px 24px;text-align:center;color:#fff;">
-  <p style="font-size:12px;letter-spacing:4px;color:var(--accent);text-transform:uppercase;margin-bottom:16px;">Join Us</p>
-  <h2 style="font-size:clamp(24px,3vw,40px);font-weight:900;margin-bottom:16px;">지금 바로 체험 수업을 신청하세요</h2>
-  <p style="opacity:.7;margin-bottom:36px;font-size:15px;">첫 방문 체험 수업은 무료입니다. 부담 없이 연락해 주세요.</p>
-  <div style="display:flex;gap:16px;justify-content:center;flex-wrap:wrap;">
-    <a href="tel:01031809209" style="background:var(--accent);color:var(--dark);padding:14px 36px;border-radius:30px;font-weight:800;font-size:15px;">📞 무료 상담 전화</a>
-    <a href="contact.html" style="background:transparent;color:#fff;border:2px solid rgba(255,255,255,.5);padding:14px 36px;border-radius:30px;font-weight:700;font-size:15px;">오시는 길 보기</a>
-  </div>
+<section class="cha-statement">
+  <h2>지금 바로 체험 수업을 신청하세요</h2>
+  <p>첫 방문 체험 수업은 무료입니다. 부담 없이 연락해 주세요.</p>
+  <a href="tel:01031809209" class="cha-btn">📞 무료 상담 전화</a>
+  <a href="contact.html" class="cha-btn">오시는 길 보기</a>
 </section>
 
 <!-- FOOTER -->

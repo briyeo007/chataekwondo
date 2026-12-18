@@ -117,7 +117,7 @@ export function createSectionsPanel({ root, catalog, getData, onChange, onFocus 
   function bgWarning(id, def) {
     const color = itemOf(id).background?.color;
     if (!color) return '';
-    const light = def.lightText || id === 'cta' || id === 'stats';
+    const light = def.lightText === true;
     const lum = luminance(color);
     return (light ? lum > 0.45 : lum < 0.18) ? `<p class="ds-warn">⚠️ 배경색이 글자색과 비슷해 글자가 잘 보이지 않을 수 있습니다.</p>` : '';
   }

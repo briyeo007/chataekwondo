@@ -35,10 +35,10 @@ const PROGRAM_CAPS = ['background', 'spacing', 'textAlign', 'textSize', 'imagePo
 
 /** 새로 추가할 수 있는 섹션 틀. fields: 관장님이 입력하는 글·사진 항목 */
 export const SECTION_TEMPLATES = Object.freeze({
-  text: { label: '글', desc: '제목과 설명 글', caps: CONTENT_CAPS, fields: ['title', 'body'], padding: 72, align: 'center' },
-  imageText: { label: '사진 + 글', desc: '사진 한 장과 제목·설명', caps: PROGRAM_CAPS, fields: ['title', 'body', 'image', 'imageAlt'], padding: 72, align: 'left', image: 'left' },
-  cta: { label: '안내 + 버튼', desc: '눈에 띄는 안내 문구와 버튼', caps: CONTENT_CAPS, fields: ['title', 'body', 'buttonLabel', 'buttonHref'], padding: 64, align: 'center', lightText: true },
-  gallery: { label: '사진 모음', desc: '사진 최대 6장', caps: ['background', 'spacing'], fields: ['title', 'photos'], padding: 64 },
+  text: { label: '글', desc: '제목과 설명 글', caps: CONTENT_CAPS, fields: ['title', 'body'], padding: 55, align: 'center' },
+  imageText: { label: '사진 + 글', desc: '사진 한 장과 제목·설명', caps: PROGRAM_CAPS, fields: ['title', 'body', 'image', 'imageAlt'], padding: 55, align: 'left', image: 'left' },
+  cta: { label: '안내 + 버튼', desc: '눈에 띄는 안내 문구와 버튼', caps: CONTENT_CAPS, fields: ['title', 'body', 'buttonLabel', 'buttonHref'], padding: 55, align: 'center' },
+  gallery: { label: '사진 모음', desc: '사진 최대 6장', caps: ['background', 'spacing'], fields: ['title', 'photos'], padding: 55 },
 });
 /** 추가 섹션의 버튼이 연결될 수 있는 곳 (직접 주소 입력 없음) */
 export const BUTTON_TARGETS = Object.freeze([
@@ -60,16 +60,16 @@ const LIMITS = { title: 100, body: 2000, imageAlt: 200, buttonLabel: 30 };
 
 /** 메인 페이지 섹션 (원래 화면 순서). padding: 원본의 위아래 여백(px) */
 export const INDEX_SECTIONS = Object.freeze([
-  { id: 'hero', label: '첫 화면 영상', caps: [] },
-  { id: 'join', label: '가입 신청 안내', caps: CONTENT_CAPS, padding: 56, align: 'center' },
-  { id: 'features', label: '특징 3가지', caps: CONTENT_CAPS, padding: 64, align: 'center' },
+  { id: 'hero', label: '첫 화면 배너', caps: [] },
+  { id: 'join', label: '가입 신청 안내', caps: CONTENT_CAPS, padding: 55, align: 'center' },
+  { id: 'features', label: '특징 3가지', caps: CONTENT_CAPS, padding: 55, align: 'center' },
   { id: 'stats', label: '숫자 소개', caps: ['background'] },
-  { id: 'cta', label: '체험 권유', caps: CONTENT_CAPS, padding: 64, align: 'center' },
-  { id: 'news', label: '최근 도장 소식', caps: ['background', 'spacing'], padding: 64 },
-  { id: 'program1', label: '프로그램 1', caps: PROGRAM_CAPS, padding: 72, align: 'left', image: 'left' },
-  { id: 'program2', label: '프로그램 2', caps: PROGRAM_CAPS, padding: 72, align: 'left', image: 'right' },
-  { id: 'program3', label: '프로그램 3', caps: PROGRAM_CAPS, padding: 72, align: 'left', image: 'left' },
-  { id: 'map', label: '오시는 길 지도', caps: ['background', 'spacing'], padding: 64 },
+  { id: 'cta', label: '체험 권유', caps: CONTENT_CAPS, padding: 55, align: 'center' },
+  { id: 'news', label: '최근 도장 소식', caps: ['background', 'spacing'], padding: 55 },
+  { id: 'program1', label: '프로그램 1', caps: PROGRAM_CAPS, padding: 55, align: 'left', image: 'left' },
+  { id: 'program2', label: '프로그램 2', caps: PROGRAM_CAPS, padding: 55, align: 'left', image: 'right' },
+  { id: 'program3', label: '프로그램 3', caps: PROGRAM_CAPS, padding: 55, align: 'left', image: 'left' },
+  { id: 'map', label: '오시는 길 지도', caps: ['background', 'spacing'], padding: 55 },
 ]);
 const SECTION_IDS = INDEX_SECTIONS.map(s => s.id);
 const ADDED_ID = /^a[0-9a-f]{8}$/;

@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/dev-server.mjs",
-    "test": "node --test scripts/test-render.mjs scripts/test-design.mjs scripts/test-api.mjs",
+    "test": "node --test scripts/test-render.mjs scripts/test-design.mjs scripts/test-renewal.mjs scripts/test-api.mjs",
     "test:storage": "node scripts/test-api.mjs --storage",
     "test:design-ui": "node --test scripts/test-design-ui.mjs",
     "check:render": "node scripts/check-render.mjs",

@@ -16,36 +16,39 @@
   <style>
     :root { --accent: #fcaf3b; --dark: #14171c; }
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: 'Outfit', sans-serif; background: var(--dark); color: #fff; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 24px; }
-    .card { background: #1e232b; border-radius: 28px; padding: 64px 52px; max-width: 520px; width: calc(100% - 32px); margin: 32px 16px; text-align: center; box-shadow: 0 8px 48px rgba(0,0,0,.4); }
+    body { font-family: 'Outfit', sans-serif; background: #fff; color: #454b57; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 24px; }
+    .card { background: #fff; border: 1px solid #e3e6ec; border-top: 4px solid var(--accent); border-radius: 4px; padding: 64px 52px; max-width: 520px; width: calc(100% - 32px); margin: 32px 16px; text-align: center; }
     @media (max-width: 480px) { .card { padding: 44px 28px; } }
     .icon { font-size: 72px; margin-bottom: 28px; }
     .badge { display: inline-block; background: var(--accent); color: var(--dark); font-size: 11px; font-weight: 800; padding: 4px 14px; border-radius: 20px; letter-spacing: 2px; margin-bottom: 24px; }
-    h1 { font-size: clamp(22px, 4vw, 32px); font-weight: 900; margin-bottom: 16px; } .card h1 { color: #fff; } .cha-footer-unified { width: 100%; }
-    p { font-size: 15px; color: rgba(255,255,255,.65); line-height: 1.8; margin-bottom: 12px; }
+    h1 { font-size: clamp(22px, 4vw, 32px); font-weight: 900; margin-bottom: 16px; } .card h1 { color: var(--dark); font-size: clamp(24px, 4vw, 34px); font-weight: 900; } .cha-footer-unified { width: 100%; }
+    .card p { font-size: 16px; color: #454b57; line-height: 1.8; margin-bottom: 12px; }
     .divider { width: 48px; height: 3px; background: var(--accent); border-radius: 2px; margin: 28px auto; }
-    .info-box { background: rgba(252,175,59,.08); border: 1px solid rgba(252,175,59,.2); border-radius: 14px; padding: 20px 24px; text-align: left; margin: 24px 0 36px; }
-    .info-row { display: flex; align-items: center; gap: 12px; font-size: 14px; color: rgba(255,255,255,.8); margin-bottom: 10px; }
+    .info-box { background: #f8f8f8; border-radius: 4px; padding: 20px 24px; text-align: left; margin: 24px 0 36px; }
+    .info-row { display: flex; align-items: center; gap: 12px; font-size: 15px; color: #454b57; margin-bottom: 10px; }
     .info-row:last-child { margin-bottom: 0; }
-    .info-row .label { font-weight: 700; min-width: 60px; color: var(--accent); }
+    .info-row .label { font-weight: 700; min-width: 60px; color: var(--dark); }
     .btn-group { display: flex; flex-direction: column; gap: 12px; }
     .btn { display: block; padding: 15px 24px; border-radius: 12px; font-size: 15px; font-weight: 800; text-decoration: none; transition: transform .2s, opacity .2s; }
     .btn:hover { transform: translateY(-2px); opacity: .9; }
     .btn.primary { background: var(--accent); color: var(--dark); }
-    .btn.secondary { background: rgba(255,255,255,.08); color: rgba(255,255,255,.8); }
+    .btn.secondary { background: #fff; color: var(--dark); border: 2px solid var(--dark); }
   </style>
 <link rel="stylesheet" href="/wp-content/themes/neve/style-main-new.min.css">
 <link rel="stylesheet" href="/wp-content/plugins/otter-blocks/build/blocks/advanced-columns/style.css">
 <link rel="stylesheet" href="/wp-content/plugins/otter-blocks/build/blocks/posts-grid/style.css">
 <link rel="stylesheet" href="/wp-content/plugins/otter-blocks/assets/glide/glide.core.min.css">
 <link rel="stylesheet" href="/wp-content/plugins/otter-blocks/assets/glide/glide.theme.min.css">
-<link rel="stylesheet" href="/wp-content/plugins/otter-blocks/build/blocks/slider/style.css"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;900&display=swap"><link rel="stylesheet" href="/style.css"></head>
+<link rel="stylesheet" href="/wp-content/plugins/otter-blocks/build/blocks/slider/style.css"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;900&display=swap"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/renewal.css">
+<script src="/renewal.js" defer></script>
+</head>
 <body>
+  <a href="index.html" class="thanks-logo" style="display:inline-block;padding:32px 0 0;"><img src="/logo-01.png" alt="차 태권도 홈으로" style="height:68px;width:auto;"></a>
   <div class="card">
     <div class="icon">✅</div>
     <div class="badge">SUBMITTED</div>
     <h1>신청이 완료되었습니다!</h1>
-    <p>가입 신청서가 정상적으로 접수되었습니다.<br>담당 사범님께서 <strong style="color:#fff;">24시간 이내</strong>에 연락드리겠습니다.</p>
+    <p>가입 신청서가 정상적으로 접수되었습니다.<br>담당 사범님께서 <strong>24시간 이내</strong>에 연락드리겠습니다.</p>
     <div class="divider"></div>
     <div class="info-box">
       <div class="info-row"><span class="label">차 태권도 블루관</span><span>📞 010-3180-9209</span></div>

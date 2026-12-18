@@ -201,6 +201,9 @@
     .info-empty p { font-size: 16px; font-weight: 700; color: var(--dark); }
     .info-empty .info-empty-sub { font-size: 14px; font-weight: 400; color: #888; margin-top: 6px; }
   </style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap">
+<link rel="stylesheet" href="/renewal.css">
+<script src="/renewal.js" defer></script>
 </head>
 <body>
 
@@ -213,7 +216,7 @@
     <div class="cha-nav-links" id="navLinks">
       <a href="index.html">HOME</a>
       <div class="cha-nav-dropdown">
-        <span onclick="this.parentElement.classList.toggle('open')">도장 소개 ▾</span>
+        <span onclick="this.parentElement.classList.toggle('open')">도장 소개</span>
         <div class="cha-dropdown">
           <a href="instructor.html">지도자 소개</a>
           <a href="greeting.html">대표사범 인사말</a>
@@ -225,7 +228,7 @@
       <a href="contact.html">오시는 길</a>
       <a href="news.html">도장 소식</a>
       <a href="info.html" class="active">태권도 정보</a>
-      <a href="register-adult.html" style="background:var(--accent);color:var(--dark);padding:8px 18px;border-radius:30px;font-weight:800;">가입 신청</a>
+      <a href="register-adult.html">가입 신청</a>
     </div>
     <button class="cha-hamburger" onclick="document.getElementById('navLinks').classList.toggle('open')" aria-label="메뉴">
       <span></span><span></span><span></span>
@@ -234,7 +237,7 @@
 </header>
 
 <!-- HERO -->
-<section class="page-hero">
+<section class="page-hero hero-info">
   <p class="kicker">TAEKWONDO INFORMATION</p>
   <h1>태권도 정보</h1>
   <p data-cms="info.hero.desc" data-cms-label="상단 소개 문구">태권도 관련 소식과 안내를<br>차 태권도가 모아 전해 드립니다.</p>
@@ -242,6 +245,7 @@
 
 <!-- 태권도 정보 목록 (관리자 › 태권도 정보에서 올린 글이 표시됨) -->
 <section class="news-section">
+  <div class="news-head" aria-hidden="true"><span>번호</span><span>제목</span><span>날짜</span><span>분류</span></div>
   <div class="news-grid" data-cms-list="info">
     <div class="info-empty">
       <p class="info-empty-icon" aria-hidden="true">🥋</p>

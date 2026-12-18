@@ -37,6 +37,7 @@ api/admin.js         관리자 API (로그인·콘텐츠·사진 업로드)
 api/sync.js          동기화·개발자 명령 API (CMS_SYNC_TOKEN), 매일 자동 백업 (Cron)
 api/_lib/            저장소(kv, media, supabase), 콘텐츠, 인증, 렌더링 로직
 supabase/schema.sql  Supabase 테이블·함수·버킷 설정 (SQL Editor에서 한 번 실행)
+renewal.css/js       모든 페이지 공통 레이아웃 (헤더·메뉴·배너·섹션·상담 버튼)
 admin/               관리자 페이지
 content/             콘텐츠 사본 (동기화 프로그램이 관리)
 cms/post-extras.*    기존 글에 사진 묶음·유튜브를 새로 추가할 때만 쓰는 보충 CSS/JS
@@ -149,6 +150,19 @@ npm run sync:uninstall         # 자동 실행 해제
 | 기존 글 디자인 변경 | `article-title`, `article-meta`, `article-hero`, `article-body`, `back-btn` 클래스 유지 |
 | 새 글 디자인 | `api/_lib/post-template.html` |
 
+### 공통 레이아웃 (renewal.css · renewal.js)
+모든 페이지와 `api/_lib/*-template.html`이 `</head>` 직전에 두 파일을 불러옵니다. 새 페이지에도 똑같이 넣습니다.
+
+- **`renewal.css`에 `!important`를 쓰지 않습니다.** 디자인 편집기 CSS(`#cms-design`)는 모두 `!important`라서, 이 규칙을 지켜야 관장님 설정이 항상 우선합니다 (`scripts/test-renewal.mjs`가 검사).
+- 색은 `var(--accent)`, `var(--dark)`, `var(--light)`로만 씁니다. 페이지 `:root` 값이 관리자 색상으로 바뀝니다.
+- `--cha-space`: 관리자의 전체 여백 배율. 섹션 여백은 이 값을 곱합니다.
+- `--cha-fg`, `--cha-sub`: 관리자가 섹션 배경색을 고르면 `design-render.js`의 `textOn()`이 대비가 큰 글자색을 넣습니다.
+- 하위 페이지 배너는 `page-hero hero-<이름>` 클래스이며, 사진은 `renewal.css`의 `--hero-photo`에서 지정합니다.
+- 배치 기준은 참고 사이트 실측값입니다: 헤더 100px(모바일 60px), 메인 배너 1440×725 비율, 소식 띠 1140px 6칸, 하위 배너 248px(소개형 498px), 푸터 84px. 헤더는 100px 넘게 내리면 숨습니다.
+- 메인 배너는 `.cha-slide` 3장입니다. 첫 장의 유튜브 영상 칸은 미리보기(`preview-frame.js`)가 대표 사진으로 바꿉니다. 나머지는 `index.hero.slide2`, `index.hero.slide3` 입니다.
+- 자동 넘김(배너·소식 띠)은 '동작 줄이기' 설정에서 꺼집니다.
+- 메인 소식 띠의 마크업은 `lists.js`의 `indexNewsCards`와 `index.html` 원본이 같아야 합니다 (`npm run check:render`).
+
 ### 디자인 편집기
 관장님이 `/admin` › 디자인 편집에서 고른 값은 `cms:doc`의 `design`에 저장되며, `api/_lib/design-render.js`가 페이지를 응답할 때 적용합니다. 값이 없으면(`{schema:1}`) 출력은 템플릿과 바이트 단위로 같습니다.
 
@@ -233,6 +247,8 @@ npm run cms:restore -- .cms/backups/<폴더>          # 미리보기
 npm run cms:restore -- .cms/backups/<폴더> --apply  # 실제 복구 (되돌리기 전 내용은 변경 기록에 남음)
 ```
 **중요한 작업 전에는 `npm run cms:backup`을 먼저 실행하세요.**
+
+> 사진 복구(`upload`)는 `file` 매개변수로 위치를 전달합니다. 예전의 `path`는 주소 변환 규칙과 겹쳐 "잘못된 경로"로 실패했습니다. 서버(`api/sync.js`)와 PC 명령(`scripts/cms-restore.mjs`)이 같은 버전이어야 하므로, 이 수정이 배포되기 전에는 운영 사진 복구가 되지 않습니다.
 
 ---
 

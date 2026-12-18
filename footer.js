@@ -1,52 +1,10 @@
 (function () {
   /* ── CSS ──────────────────────────────────────────────────────────────── */
   var css = `
-    .cha-footer-unified {
-      background: #14171c;
-      color: rgba(255,255,255,.55);
-      padding: 56px 24px 32px;
-      font-size: 13px;
-      line-height: 1.9;
-      font-family: 'Outfit', sans-serif;
-    }
-    .cha-footer-unified a { color: #fcaf3b; text-decoration: none; }
-    .cha-footer-top {
-      display: grid;
-      grid-template-columns: auto 1fr auto;
-      gap: 48px;
-      max-width: 1100px;
-      margin: 0 auto;
-      align-items: center;
-    }
-    @media (max-width: 820px) {
-      .cha-footer-top { grid-template-columns: 1fr; gap: 28px; text-align: center; }
-      .cha-footer-social { align-items: center; }
-    }
-    .cha-footer-logo { height: 44px; margin-bottom: 12px; display: block; }
-    @media (max-width: 820px) { .cha-footer-logo { margin: 0 auto 12px; } }
-    .cha-footer-director { font-weight: 700; color: #fff; font-size: 14px; margin: 0; }
-    .cha-footer-info p { margin-bottom: 6px; }
-    .cha-footer-info .legal { margin-top: 12px; font-size: 12px; opacity: .65; }
-    .cha-footer-social { display: flex; flex-direction: column; gap: 8px; min-width: 148px; }
-    .cha-soc-btn {
-      display: inline-flex; align-items: center; gap: 7px;
-      padding: 9px 16px; border-radius: 8px;
-      font-size: 13px; font-weight: 700;
-      text-decoration: none; transition: opacity .2s;
-    }
-    .cha-soc-btn:hover { opacity: .82; }
-    .cha-soc-btn.insta  { background: #e1306c; color: #fff; }
-    .cha-soc-btn.yt     { background: #ff0000; color: #fff; }
-    .cha-soc-btn.naver  { background: #03c75a; color: #fff; }
-    .cha-footer-divider {
-      border: none; border-top: 1px solid rgba(255,255,255,.1);
-      margin: 32px auto 0; max-width: 1100px;
-    }
-    .cha-footer-bottom {
-      text-align: center; color: rgba(255,255,255,.35);
-      font-size: 12px; padding-top: 20px;
-      max-width: 1100px; margin: 0 auto;
-    }
+    .cha-footer-unified { background: #282828; color: rgba(255,255,255,.68); font-family: 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif; }
+    .cha-footer-unified a { color: inherit; text-decoration: none; }
+    .cha-footer-logo { display: block; filter: brightness(0) invert(1); }
+    .cha-footer-info a:hover { text-decoration: underline; text-underline-offset: 3px; }
   `;
 
   /* ── HTML ─────────────────────────────────────────────────────────────── */
@@ -65,36 +23,13 @@
     <footer class="cha-footer-unified">
       <div class="cha-footer-top">
 
-        <div class="cha-footer-brand">
-          <img src="/logo-01.png"
-               alt="차 태권도" class="cha-footer-logo">
-          <p class="cha-footer-director">${director}</p>
-        </div>
+        <img src="/logo-01.png" alt="차 태권도" class="cha-footer-logo">
 
         <div class="cha-footer-info">
-          <p>
-            <strong style="color:#fff;">🔵 차 태권도 블루관</strong>&nbsp;
-            서울시 서초구 사임당로 158, 래미안리더스원 상가 4층 &nbsp;|&nbsp;
-            <a href="tel:01031809209">010-3180-9209</a>
-          </p>
-          <p>
-            <strong style="color:#fff;">🔴 차 태권도 레드관</strong>&nbsp;
-            서울시 서초구 남부순환로339길 33, 송하빌딩 2층 &nbsp;|&nbsp;
-            <a href="tel:01049529397">010-4952-9397</a>
-          </p>
+          <p><strong>차 태권도 블루관</strong> 서울시 서초구 사임당로 158, 래미안리더스원 상가 4층 <a href="tel:01031809209">010-3180-9209</a> | <span class="cha-footer-director">${director}</span> | <a href="https://map.naver.com/v5/search/차+태권도+서초구+서울" target="_blank" rel="noopener noreferrer">네이버 지도</a></p>
+          <p><strong>차 태권도 레드관</strong> 서울시 서초구 남부순환로339길 33, 송하빌딩 2층 <a href="tel:01049529397">010-4952-9397</a> | © 2026 차 태권도. All rights reserved.</p>
         </div>
 
-        <div class="cha-footer-social">
-          <a href="https://www.instagram.com/cha.taekwondo/" target="_blank" class="cha-soc-btn insta">📸 Instagram</a>
-          <a href="https://www.youtube.com/@%EC%B0%A8%ED%83%9C%EA%B6%8C%EB%8F%84" target="_blank" class="cha-soc-btn yt">▶ YouTube</a>
-          <a href="https://map.naver.com/v5/search/차+태권도+서초구+서울"
-             target="_blank" class="cha-soc-btn naver">🗺 네이버 지도</a>
-        </div>
-
-      </div>
-      <hr class="cha-footer-divider">
-      <div class="cha-footer-bottom">
-        <p>© 2026 차 태권도. All rights reserved.</p>
       </div>
     </footer>
   `;
@@ -129,8 +64,7 @@
     .cha-translate-btn svg { width: 15px; height: 15px; flex-shrink: 0; }
     /* Desktop: hide mobile button / Mobile: hide desktop button */
     @media (max-width: 820px) {
-      .cha-translate-btn.tr-desktop { display: none !important; }
-      .cha-translate-btn.tr-mobile  { display: flex; margin-left: auto; margin-right: 6px; }
+      .cha-translate-btn.tr-mobile  { display: flex; margin-left: auto; margin-right: 70px; }
     }
     @media (min-width: 821px) {
       .cha-translate-btn.tr-mobile  { display: none !important; }
@@ -222,8 +156,12 @@
     var navLinks = document.getElementById('navLinks');
     if (!nav || document.querySelector('.cha-translate-btn')) return;
 
-    // Desktop: inside navLinks (keeps space-between layout correct)
-    if (navLinks) navLinks.appendChild(buildBtn('tr-desktop'));
+    // Desktop: 헤더 오른쪽 위 보조 링크 옆 (renewal.js 가 만든 영역, 없으면 메뉴 끝)
+    var desktop = document.querySelector('.cha-util') || navLinks;
+    if (desktop) desktop.appendChild(buildBtn('tr-desktop'));
+
+    // 좁은 화면에서는 보조 링크가 펼친 메뉴의 첫 줄로 옮겨지므로 버튼을 하나만 둔다
+    if (document.querySelector('.cha-util')) return;
 
     // Mobile: before hamburger button
     var hamburger = nav.querySelector('.cha-hamburger');

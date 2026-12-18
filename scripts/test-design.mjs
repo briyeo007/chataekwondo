@@ -142,8 +142,7 @@ test('색상: 모든 페이지의 브랜드 색을 바꾸고 다른 색은 유�
     assert.match(body, /<style id="cms-design">/, q); // 페이지 구조와 상관없이 모든 페이지에 적용
   }
   const idx = await renderWith(D({ theme: { colors: { accent: '#00aa11' } } }), 'page=index');
-  assert.match(idx.body, /<section style="background:#14171c;padding:64px 20px;text-align:center;margin-top:48px;">/);
-  assert.match(idx.body, /\.cha-footer-unified a\{color:#00aa11!important\}/);
+  assert.match(idx.body, /color:var\(--cha-fg,#14171c\);[^"]*" data-cms="index\.cta\.title"/);
   assert.doesNotMatch(idx.body, /rgba\(252,\s*175,\s*59/);
 });
 
@@ -159,8 +158,8 @@ test('글꼴·버튼·페이지 배경 CSS 생성, 추가 글꼴 불러오기', 
 
 test('여백: 섹션 위아래만 비율 조정, 좌우는 유지', async () => {
   const idx = await renderWith(D({ theme: { spacing: 'compact' } }), 'page=index');
-  assert.match(idx.body, /<section style="background:#f8f8f8;padding:42px 20px;text-align:center;">/);
-  assert.match(idx.body, /\.cha-map-section \{ padding: 48px 20px;/);
+  assert.match(idx.body, /<section style="background:#fff;padding:41px 20px;text-align:center;">/);
+  assert.match(idx.body, /\.cha-map-section \{ padding: 41px 20px;/);
   const news = await renderWith(D({ theme: { spacing: 'wide' } }), 'page=news');
   assert.match(news.body, /\.page-hero \{[^}]*padding: (94|104)px 24px (73|83)px/);
 });
@@ -197,7 +196,7 @@ test('메인 섹션: 숨김은 HTML 을 지우지 않음 (지도 스크립트 �
   assert.match(body, /@media\(min-width:769px\)\{\[data-cha-section="program1"\]>div\{flex-direction:row-reverse!important\}/);
   assert.match(body, /\[data-cha-section="program1"\]>div>img\{width:40%!important/);
   assert.match(body, /@media\(max-width:768px\)\{\[data-cha-section="program1"\]>div\{flex-direction:column!important\}/);
-  assert.match(body, /\[data-cha-section="cta"\]\{padding-top:83px!important;padding-bottom:83px!important\}/);
+  assert.match(body, /\[data-cha-section="cta"\]\{padding-top:72px!important;padding-bottom:72px!important\}/);
   assert.match(body, /\[data-cha-section="join"\] div\[style\*="justify-content"\]\{justify-content:flex-start!important\}/);
 });
 
@@ -235,10 +234,10 @@ test('추가 섹션: 순서·색상·배치·숨김 적용, 기존 섹션 사이
   }), 'page=index');
   const at = body.indexOf('<section data-cha-section="a00000002"');
   assert.ok(body.indexOf('index.join.title') < at && at < body.indexOf('index.feature1.title'));
-  assert.match(section(body, 'a00000002'), /color:#0b2545/); // 전체 색상이 추가 섹션에도 적용
+  assert.match(section(body, 'a00000002'), /color:var\(--cha-fg,#0b2545\)/); // 전체 색상이 추가 섹션에도 적용
   assert.match(body, /\[data-cha-section="a00000002"\]>div\{flex-direction:column!important\}/);
-  assert.match(body, /\[data-cha-section="a00000002"\]\{padding-top:94px!important/);
-  assert.match(body, /\[data-cha-section="a00000002"\] h2\{font-size:clamp\(24px,4vw,38px\)!important\}/);
+  assert.match(body, /\[data-cha-section="a00000002"\]\{padding-top:72px!important/);
+  assert.match(body, /\[data-cha-section="a00000002"\] h2\{font-size:clamp\(30px,4.6vw,56px\)!important\}/);
   const hidden = await renderWith(D({ sections: { index: { added: [{ id: 'a00000002', type: 'text', title: '숨김', hidden: true }] } } }), 'page=index');
   assert.match(hidden.body, /\[data-cha-section="a00000002"\]\{display:none!important\}/);
 });
@@ -279,7 +278,7 @@ test('모든 페이지의 메뉴가 알려진 3가지 구성 중 하나로 판�
     const after = [...navOf(applyDesign(html, 'x', D({ menu: { [hits[0]]: { items: { news: { label: '판별용' } } } } }))).matchAll(/href="([^"]+)"/g)].map(m => m[1]);
     assert.deepEqual(after, before, f); // 주소 변경 없음
   }
-  assert.equal(seen, 28); // 태권도 정보 목록(info.html) 포함
+  assert.equal(seen, 29); // 태권도 정보 목록(info.html)·정상 메뉴로 바뀐 directions.html 포함
 });
 
 test('메뉴: 설정한 구성만 바뀌고 다른 구성 페이지는 그대로', () => {
@@ -293,7 +292,7 @@ test('메뉴: 설정한 구성만 바뀌고 다른 구성 페이지는 그대로
   assert.ok(nav.indexOf('gallery.html') < nav.indexOf('cha-nav-dropdown'));
   assert.ok(nav.indexOf('greeting.html') < nav.indexOf('instructor.html'));
   assert.match(nav, /<a href="index.html" class="active">HOME<\/a>/);
-  assert.match(nav, /border-radius:30px;font-weight:800;">가입 신청<\/a>/);
+  assert.match(nav, /<a href="register-adult.html">가입 신청<\/a>/);
   for (const f of ['post-kbs.html', 'contact.html', 'directions.html']) assert.equal(applyDesign(file(f), 'x', d), file(f), f);
 });
 
@@ -336,7 +335,7 @@ test('메뉴: 이름·순서·숨김을 함께 바꿔도 모든 페이지의 연
       assert.deepEqual(hrefs(navOf(out)), left, `${name} ${f}`);
       assert.doesNotMatch(navOf(out), /href="[^"]*새이름/);
     }
-    assert.equal(changed, { main: 17, register: 4, legacy: 7 }[name], name);
+    assert.equal(changed, { main: 17, register: 5, legacy: 7 }[name], name);
   }
 });
 

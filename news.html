@@ -194,6 +194,9 @@
       .news-card.featured .news-card-img { width: 100%; aspect-ratio: 16/9; }
     }
   </style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap">
+<link rel="stylesheet" href="/renewal.css">
+<script src="/renewal.js" defer></script>
 </head>
 <body>
 
@@ -206,7 +209,7 @@
     <div class="cha-nav-links" id="navLinks">
       <a href="index.html">HOME</a>
       <div class="cha-nav-dropdown">
-        <span onclick="this.parentElement.classList.toggle('open')">도장 소개 ▾</span>
+        <span onclick="this.parentElement.classList.toggle('open')">도장 소개</span>
         <div class="cha-dropdown">
           <a href="instructor.html">지도자 소개</a>
           <a href="greeting.html">대표사범 인사말</a>
@@ -218,7 +221,7 @@
       <a href="contact.html">오시는 길</a>
       <a href="news.html" class="active">도장 소식</a>
       <a href="info.html">태권도 정보</a>
-      <a href="register-adult.html" style="background:var(--accent);color:var(--dark);padding:8px 18px;border-radius:30px;font-weight:800;">가입 신청</a>
+      <a href="register-adult.html">가입 신청</a>
     </div>
     <button class="cha-hamburger" onclick="document.getElementById('navLinks').classList.toggle('open')" aria-label="메뉴">
       <span></span><span></span><span></span>
@@ -227,7 +230,7 @@
 </header>
 
 <!-- HERO -->
-<section class="page-hero">
+<section class="page-hero hero-news">
   <p class="kicker">CHA TAEKWONDO NEWS</p>
   <h1>최근 도장 소식</h1>
   <p data-cms="news.hero.desc" data-cms-label="상단 소개 문구">차 태권도의 대회 성과, 특별 활동, 해외 투어까지<br>생생한 현장 이야기를 전합니다.</p>
@@ -235,6 +238,7 @@
 
 <!-- NEWS GRID -->
 <section class="news-section">
+  <div class="news-head" aria-hidden="true"><span>번호</span><span>제목</span><span>날짜</span><span>분류</span></div>
   <div class="news-grid" data-cms-list="news">
 
     <!-- 리센느 미나미 K-태권도 도전기 (Featured) -->

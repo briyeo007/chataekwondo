@@ -266,7 +266,7 @@ test('디자인 편집기: 메뉴 탭에 태권도 정보가 있고, 색상 변�
   await adminApi('POST', 'design-publish', { rev: d.rev });
   await page.goto(`${SITE}/`);
   assert.equal((await page.locator('#navLinks a[href="info.html"]').textContent()).trim(), '태권도 알림');
-  const css = await page.locator('.cha-orgs-card').first().evaluate(e => [getComputedStyle(e).borderTopColor, getComputedStyle(e.closest('.cha-orgs')).backgroundColor]);
+  const css = await page.locator('.cha-orgs-card').first().evaluate(e => [getComputedStyle(document.querySelector('.cha-dot.is-on'), '::before').backgroundColor, getComputedStyle(e.closest('.cha-orgs')).backgroundColor]);
   assert.deepEqual(css, ['rgb(0, 170, 17)', 'rgb(238, 243, 252)']);
   await page.goto(`${SITE}/admin/?v=design`);
   await page.waitForSelector('[data-tab="menu"], .tab-btn');

@@ -196,7 +196,7 @@ test('태권도 정보: 글이 없으면 안내 문구, 공개 글만 최신순,
   assert.match(one.body, /<p>본문<\/p>/);
   assert.doesNotMatch(one.body, /<script>alert|class="article-hero"/); // 사진이 없으면 대표 사진 자리도 없음
   assert.match(one.body, /<a href="info\.html" class="back-btn">/);
-  assert.match(one.body, /<a href="info\.html" style="color:var\(--accent\)">태권도 정보<\/a>/);
+  assert.match(one.body, /<a href="info\.html" class="active">태권도 정보<\/a>/);
   assert.equal((await renderWith(data, 'info=20261203-cccc')).status, 404);
   assert.equal((await renderWith(data, 'info=nope')).status, 404);
   assert.equal((await renderWith(data, 'info=..%2Fsecret')).status, 404);

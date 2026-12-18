@@ -64,6 +64,8 @@
     .blog-banner-link { margin-left: auto; white-space: nowrap; font-size: 13px; font-weight: 700; color: var(--accent); border: 2px solid var(--accent); border-radius: 20px; padding: 6px 16px; transition: background .2s, color .2s; }
     .blog-banner-link:hover { background: var(--accent); color: var(--dark); }
   </style>
+<link rel="stylesheet" href="/renewal.css">
+<script src="/renewal.js" defer></script>
 </head>
 <body>
 
@@ -76,7 +78,7 @@
     <div class="cha-nav-links" id="navLinks">
       <a href="index.html">HOME</a>
       <div class="cha-nav-dropdown">
-        <span onclick="this.parentElement.classList.toggle('open')">도장 소개 ▾</span>
+        <span onclick="this.parentElement.classList.toggle('open')">도장 소개</span>
         <div class="cha-dropdown">
           <a href="instructor.html">지도자 소개</a>
           <a href="greeting.html">대표사범 인사말</a>
@@ -86,15 +88,17 @@
       </div>
       <a href="gallery.html">갤러리</a>
       <a href="contact.html">오시는 길</a>
-      <a href="news.html" style="color:var(--accent)">도장 소식</a>
+      <a href="news.html" class="active">도장 소식</a>
       <a href="info.html">태권도 정보</a>
-      <a href="register-adult.html" style="background:var(--accent);color:var(--dark);padding:8px 18px;border-radius:30px;font-weight:800;">가입 신청</a>
+      <a href="register-adult.html">가입 신청</a>
     </div>
     <button class="cha-hamburger" onclick="document.getElementById('navLinks').classList.toggle('open')" aria-label="메뉴">
       <span></span><span></span><span></span>
     </button>
   </nav>
 </header>
+
+<div class="page-hero page-hero-slim hero-news"><p class="page-hero-title">도장 소식</p></div>
 
 <main>
   <div class="article-wrap">

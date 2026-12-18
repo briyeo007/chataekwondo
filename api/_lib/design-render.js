@@ -18,7 +18,7 @@ const BUTTON_FONT = { small: 13, large: 17 };
 const HERO_ID = 'wp-block-themeisle-blocks-advanced-columns-463d6b3a';
 
 // 버튼으로 쓰이는 요소 (카드형 링크인 border-radius:12px 은 제외)
-const BUTTONS = ['a[style*="border-radius:30px"]', 'a[style*="border-radius:4px"]', '.cha-hero-btn', '.back-btn', '.loc-btn', '.branch-cta', '.cat-btn', '.tab-btn', '.btn'];
+const BUTTONS = ['a[style*="border-radius:30px"]', 'a[style*="border-radius:4px"]', '.cha-btn', '.back-btn', '.loc-btn', '.branch-cta', '.cat-btn', '.tab-btn', '.btn'];
 const SIZED_BUTTONS = BUTTONS.map(s => `${s}:not(.cha-nav-links a)`);
 const BODY_TEXT = 'body,p,li,a,span,div,td,th,label,input,select,textarea,button,blockquote,figcaption';
 const HEADINGS = 'h1,h2,h3,h4,h5,h6,h1 *,h2 *,h3 *,h4 *,h5 *,h6 *';
@@ -62,37 +62,38 @@ function fillSlots(html, ranges, pieces) {
 }
 
 /* 추가 섹션: 정해진 틀에 관장님이 입력한 글(이스케이프)과 검증된 사진 주소만 넣는다. 기존 섹션과 같은 구조·문양을 쓴다. */
-const H2 = 'font-size:clamp(20px,3vw,28px);font-weight:800;overflow-wrap:anywhere;';
+const H2 = 'font-size:clamp(28px,calc(16.8px + 1.61vw),40px);font-weight:500;line-height:1.1;overflow-wrap:anywhere;';
+const H2_MEDIA = 'font-size:clamp(34px,4.2vw,60px);font-weight:700;line-height:1.1;overflow-wrap:anywhere;';
 function renderAdded(a) {
   const open = (padding, background, extra = '') => `<section ${SECTION_ATTR}="${a.id}" style="padding:${padding}px 20px;background:${background};${extra}">`;
-  const title = (color, more = '') => (a.title ? `<h2 style="${H2}color:${color};margin-bottom:16px;${more}">${textToHtml(a.title)}</h2>` : '');
-  const body = (color, more = '') => (a.body ? `<p style="font-size:16px;color:${color};line-height:1.9;overflow-wrap:anywhere;${more}">${textToHtml(a.body)}</p>` : '');
+  const title = (color, more = '', base = H2) => (a.title ? `<h2 style="${base}color:var(--cha-fg,${color});margin-bottom:12px;${more}">${textToHtml(a.title)}</h2>` : '');
+  const body = (color, more = '') => (a.body ? `<p style="font-size:18px;color:var(--cha-sub,${color});line-height:1.55;overflow-wrap:anywhere;${more}">${textToHtml(a.body)}</p>` : '');
   switch (a.type) {
     case 'imageText':
-      return `${open(72, '#fff')}
-  <div style="max-width:1100px;margin:0 auto;display:flex;align-items:center;gap:60px;flex-wrap:wrap;">
-    ${a.image ? `<img loading="lazy" src="${escapeAttr(a.image)}" alt="${escapeAttr(a.imageAlt || a.title || '')}" style="width:460px;max-width:100%;border-radius:16px;object-fit:cover;">` : ''}
-    <div style="flex:1;min-width:260px;">${title('#14171c')}${body('#555')}</div>
+      return `${open(55, '#fff')}
+  <div class="cha-media" style="max-width:1110px;margin:0 auto;display:flex;align-items:center;gap:40px;flex-wrap:wrap;">
+    ${a.image ? `<img class="is-poster" loading="lazy" src="${escapeAttr(a.image)}" alt="${escapeAttr(a.imageAlt || a.title || '')}">` : ''}
+    <div style="flex:1;min-width:260px;">${title('#14171c', '', H2_MEDIA)}${body('#6b6b6b')}</div>
   </div>
 </section>`;
     case 'cta':
-      return `${open(64, '#14171c', 'text-align:center;')}
-  ${title('#fcaf3b')}
-  ${body('#ccc', 'max-width:560px;margin:0 auto 32px;')}
-  ${a.buttonLabel && a.buttonHref ? `<a href="${escapeAttr(a.buttonHref)}" style="display:inline-block;background:#fcaf3b;color:#14171c;padding:14px 36px;border-radius:30px;font-weight:800;font-size:15px;text-decoration:none;">${escapeHtml(a.buttonLabel)}</a>` : ''}
+      return `${open(55, '#fff', 'text-align:center;')}
+  ${title('#14171c', 'margin-bottom:6px;')}
+  ${body('#494848', 'max-width:1140px;font-size:clamp(20px,5vw,25px);font-weight:500;line-height:1.6;margin:0 auto 20px;')}
+  ${a.buttonLabel && a.buttonHref ? `<a href="${escapeAttr(a.buttonHref)}" class="cha-btn">${escapeHtml(a.buttonLabel)}</a>` : ''}
 </section>`;
     case 'gallery':
-      return `${open(64, '#f8f8f8')}
-  <div style="max-width:1100px;margin:0 auto;">
+      return `${open(55, '#fff')}
+  <div style="max-width:1140px;margin:0 auto;">
     ${title('#14171c', 'text-align:center;margin-bottom:32px;')}
-    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:16px;">
-      ${(a.photos || []).map(u => `<img loading="lazy" src="${escapeAttr(u)}" alt="${escapeAttr(a.title || '')}" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px;">`).join('\n      ')}
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:4px;">
+      ${(a.photos || []).map(u => `<img loading="lazy" src="${escapeAttr(u)}" alt="${escapeAttr(a.title || '')}" style="width:100%;aspect-ratio:4/3;object-fit:cover;">`).join('\n      ')}
     </div>
   </div>
 </section>`;
     default:
-      return `${open(72, '#fff', 'text-align:center;')}
-  <div style="max-width:800px;margin:0 auto;">${title('#14171c')}${body('#555')}</div>
+      return `${open(55, '#fff', 'text-align:center;')}
+  <div style="max-width:1140px;margin:0 auto;">${title('#14171c')}${body('#494848')}</div>
 </section>`;
   }
 }
@@ -163,7 +164,7 @@ function menuCss(cfg, nav) {
   const css = [];
   if (Object.values(items).some(i => i.label)) {
     css.push('.cha-nav-links a,.cha-nav-dropdown span{overflow-wrap:anywhere}');
-    wide.push('.cha-nav{height:auto!important;min-height:72px}.cha-logo{flex:none}.cha-nav-links{flex-wrap:wrap;justify-content:flex-end;row-gap:8px;padding:8px 0}.cha-dropdown{max-width:280px}');
+    wide.push('.cha-header,.cha-nav{height:auto!important;min-height:100px}.cha-logo{flex:none}.cha-nav-links{flex-wrap:wrap;justify-content:flex-end;row-gap:8px;padding:8px 0}.cha-dropdown{max-width:280px}');
   }
   // 오른쪽 절반으로 옮긴 묶음의 펼침 목록이 화면 밖으로 나가지 않게 오른쪽에 맞춘다
   if (groupAt >= shown.length / 2) wide.push('.cha-dropdown{left:auto!important;right:0!important}');
@@ -194,7 +195,7 @@ function applyMenu(html, menu) {
     const outer = outerRange(g.el);
     const reps = [];
     const label = items[g.key]?.label;
-    if (label !== undefined) reps.push({ ...innerRange(g.span), text: `${escapeHtml(label)} ▾` });
+    if (label !== undefined) reps.push({ ...innerRange(g.span), text: escapeHtml(label) });
     if (g.children.length) {
       const ranges = g.children.map(c => outerRange(c.el));
       reps.push({
@@ -246,10 +247,11 @@ const INLINE_PADDING = /((?:^|[;"'\s])padding:\s*)([^;"']+)/;
 function themeCss(theme = {}) {
   const css = [];
   const { colors = {}, fonts = {}, button = {} } = theme;
+  // renewal.css 는 별도 파일이라 여백 값을 바꿔 쓸 수 없으므로 배율을 변수로 전달한다
+  if (SCALE[theme.spacing]) css.push(`:root{--cha-space:${SCALE[theme.spacing]}!important}`);
   if (colors.page) css.push(`body{background:${colors.page}!important}`);
   // footer.js 가 화면에서 직접 넣는 스타일은 서버에서 바꿀 수 없어 덮어쓴다
   if (colors.dark) css.push(`.cha-footer-unified{background:${colors.dark}!important}`);
-  if (colors.accent) css.push(`.cha-footer-unified a{color:${colors.accent}!important}`);
   if (fonts.body) css.push(`${BODY_TEXT}{font-family:${FONTS[fonts.body].stack}!important}`);
   if (fonts.heading) css.push(`${HEADINGS}{font-family:${FONTS[fonts.heading].stack}!important}`);
   if (button.shape) css.push(`${BUTTONS.join(',')}{border-radius:${RADIUS[button.shape]}px!important}`);
@@ -262,11 +264,22 @@ function themeCss(theme = {}) {
 }
 
 const TEXT_PRESET = {
-  small: { h2: 'clamp(18px,2.4vw,24px)', h3: '16px', p: '14px' },
-  large: { h2: 'clamp(24px,4vw,38px)', h3: '21px', p: '18px' },
+  small: { h2: 'clamp(21px,2.6vw,31px)', h3: '18px', p: '15px' },
+  large: { h2: 'clamp(30px,4.6vw,56px)', h3: '27px', p: '20px' },
 };
 
-function sectionCss(items = {}, added = []) {
+/** 관리자가 고른 배경색 위에서 잘 보이는 글자색 (WCAG 명도 대비가 더 큰 쪽) */
+function textOn(hex, dark) {
+  const lum = h => rgb(h).map(v => v / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const ink = ratio(hex, dark) >= 4.5 ? dark : DEFAULT_COLORS.dark;
+  return ratio(hex, '#ffffff') > ratio(hex, ink)
+    ? '--cha-fg:#ffffff;--cha-sub:rgba(255,255,255,.86)'
+    : `--cha-fg:${ink};--cha-sub:#3b414d`;
+}
+
+function sectionCss(items = {}, added = [], dark = DEFAULT_COLORS.dark) {
   const css = [];
   const entries = [
     ...INDEX_SECTIONS.map(def => [def, items[def.id]]),
@@ -280,7 +293,7 @@ function sectionCss(items = {}, added = []) {
       const t = TEXT_PRESET[item.textSize];
       css.push(`${sel} h2{font-size:${t.h2}!important}${sel} h3{font-size:${t.h3}!important}${sel} p{font-size:${t.p}!important}`);
     }
-    if (item.background?.color) css.push(`${sel}{background:${item.background.color}!important}`);
+    if (item.background?.color) css.push(`${sel}{background:${item.background.color}!important;${textOn(item.background.color, dark)}}`);
     if (item.background?.image) css.push(`${sel}{background:url("${item.background.image}") center/cover no-repeat!important}`);
     if (item.spacing) {
       const p = Math.round(def.padding * SCALE[item.spacing]);
@@ -360,7 +373,7 @@ function paint(html, design, page) {
   }
 
   const added = page === 'index' ? design.sections?.index?.added : null;
-  const css = [...themeCss(theme), ...sectionCss(items || {}, added || [])];
+  const css = [...themeCss(theme), ...sectionCss(items || {}, added || [], theme.colors?.dark)];
   const tag = (fontLinks(theme.fonts) + (css.length ? `<style id="cms-design">${css.join('')}</style>` : ''));
   if (tag) {
     const pos = headEnd(html, doc);

@@ -107,7 +107,7 @@ export async function getPage(page) {
     instructors: page === 'instructor' ? (s.instructors || []) : [],
     info: page === 'info' ? (s.info || []).filter(visible).sort(byDate).slice(0, 500).map(pick) : [],
     orgs: page === 'index' ? (s.orgs ?? null) : null,
-    posts: page === 'index' || page === 'news' ? s.posts.filter(visible).sort(byDate).slice(0, page === 'index' ? 6 : 500).map(pick) : [],
+    posts: page === 'index' || page === 'news' ? s.posts.filter(visible).sort(byDate).slice(0, page === 'index' ? 18 : 500).map(pick) : [],
     gallery: page === 'gallery'
       ? s.gallery.filter(g => !g.deleted_at).sort((a, b) => a.pane.localeCompare(b.pane) || a.sort - b.sort || String(a.created_at).localeCompare(String(b.created_at)))
       : [],

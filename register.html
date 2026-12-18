@@ -182,7 +182,9 @@
 <link rel="stylesheet" href="/wp-content/plugins/otter-blocks/build/blocks/posts-grid/style.css">
 <link rel="stylesheet" href="/wp-content/plugins/otter-blocks/assets/glide/glide.core.min.css">
 <link rel="stylesheet" href="/wp-content/plugins/otter-blocks/assets/glide/glide.theme.min.css">
-<link rel="stylesheet" href="/wp-content/plugins/otter-blocks/build/blocks/slider/style.css"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;900&display=swap"><link rel="stylesheet" href="/style.css"></head>
+<link rel="stylesheet" href="/wp-content/plugins/otter-blocks/build/blocks/slider/style.css"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;900&display=swap"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/renewal.css">
+<script src="/renewal.js" defer></script>
+</head>
 <body>
 
 <!-- HEADER -->
@@ -194,7 +196,7 @@
     <div class="cha-nav-links" id="navLinks">
       <a href="index.html">HOME</a>
       <div class="cha-nav-dropdown">
-        <span onclick="this.parentElement.classList.toggle('open')">도장 소개 ▾</span>
+        <span onclick="this.parentElement.classList.toggle('open')">도장 소개</span>
         <div class="cha-dropdown">
           <a href="instructor.html">지도자 소개</a>
           <a href="greeting.html">대표사범 인사말</a>
@@ -206,7 +208,7 @@
       <a href="contact.html">오시는 길</a>
       <a href="news.html">도장 소식</a>
       <a href="info.html">태권도 정보</a>
-      <a href="register.html" class="active" style="background:var(--accent);color:var(--dark);padding:8px 18px;border-radius:30px;">가입 신청</a>
+      <a href="register.html" class="active">가입 신청</a>
     </div>
     <button class="cha-hamburger" onclick="document.getElementById('navLinks').classList.toggle('open')" aria-label="메뉴">
       <span></span><span></span><span></span>
@@ -215,7 +217,7 @@
 </header>
 
 <!-- PAGE HERO -->
-<section class="page-hero">
+<section class="page-hero hero-register">
   <div class="kicker">Registration</div>
   <h1>가입 신청서</h1>
   <p>아래 양식을 작성해 주시면 빠르게 연락드리겠습니다.<br>성인반·유소년반 모두 온라인으로 간편하게 접수하세요.</p>

@@ -40,12 +40,13 @@ export function newsCards(posts) {
   return `\n${cards}\n  `;
 }
 
-/** index.html "최근 도장 소식" 카드 (최신 6개) */
+/** index.html "최근 도장 소식" 6칸 사진 띠 (최신 18개, 6칸씩 넘김). 스타일은 renewal.css 의 .cha-strip-* */
 export function indexNewsCards(posts) {
-  const cards = posts.slice(0, 6).map(p => `
-      <a href="${a(postUrl(p))}" style="background:#fff;border-radius:12px;overflow:hidden;text-decoration:none;display:block;box-shadow:0 2px 12px rgba(0,0,0,.07);">
-        <img loading="lazy" src="${a(cardImage(p))}" alt="${a(cardAlt(p))}" style="width:100%;aspect-ratio:16/9;object-fit:cover;">
-        <div style="padding:18px;"><span style="font-size:11px;font-weight:700;color:#fcaf3b;letter-spacing:1px;">도장소식</span><h3 style="font-size:15px;font-weight:700;color:#14171c;margin:8px 0 6px;line-height:1.5;">${h(cardTitle(p))}</h3><span style="font-size:12px;color:#aaa;">${h(koDate(p.published_on))}</span></div>
+  const cards = posts.slice(0, 18).map(p => `
+      <a href="${a(postUrl(p))}" class="cha-strip-item">
+        <span class="cha-strip-img"><img loading="lazy" src="${a(cardImage(p))}" alt="${a(cardAlt(p))}"></span>
+        <h3>${h(cardTitle(p))}</h3>
+        <time datetime="${a(p.published_on)}">${h(koDate(p.published_on))}</time>
       </a>`).join('');
   return `${cards}\n    `;
 }

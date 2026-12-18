@@ -52,7 +52,8 @@ const ROUTES = {
 
   // 사진 파일 올리기 (복구·로컬 사진 추가용)
   'POST upload': async req => {
-    const path = query(req).get('path') || '';
+    // 주소 변환 규칙(/api/sync/upload → ?path=upload)과 이름이 겹치지 않도록 file 을 쓴다
+    const path = query(req).get('file') || '';
     if (!/^(gallery|posts|pages)\/[\w/.-]+\.(jpg|jpeg|png|webp)$/i.test(path) || path.includes('..')) throw new HttpError(400, 'invalid', '잘못된 경로');
     const type = req.headers['content-type'];
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(type)) throw new HttpError(415, 'invalid_mime', '지원하지 않는 형식');
